@@ -69,10 +69,17 @@
   ],
   [
    1,
-   6.06,
+   5.86,
    10.348,
    6.819,
    10.868
+  ],
+  [
+   1,
+   1.739,
+   13.141,
+   2.697,
+   13.66
   ],
   [
    1,
@@ -111,6 +118,13 @@
   ],
   [
    1,
+   1.288,
+   10.768,
+   2.745,
+   13.241
+  ],
+  [
+   1,
    2.951,
    3.024,
    6.909,
@@ -139,24 +153,38 @@
   ],
   [
    2,
-   7.42,
+   7.319,
    10.307,
-   8.25,
+   8.321,
    10.827
   ],
   [
    2,
    3.489,
-   12.672,
+   12.698,
    4.009,
-   13.377
+   13.646
   ],
   [
    2,
-   7.491,
+   1.767,
+   12.268,
+   2.726,
+   12.788
+  ],
+  [
+   2,
+   7.319,
    5.984,
-   8.25,
+   8.307,
    6.504
+  ],
+  [
+   2,
+   1.767,
+   4.883,
+   2.726,
+   5.403
   ],
   [
    2,
@@ -195,6 +223,13 @@
   ],
   [
    2,
+   1.288,
+   10.727,
+   3.589,
+   12.368
+  ],
+  [
+   2,
    10.217,
    10.617,
    12.063,
@@ -223,6 +258,13 @@
   ],
   [
    2,
+   1.288,
+   2.524,
+   2.874,
+   4.983
+  ],
+  [
+   2,
    10.217,
    2.409,
    12.063,
@@ -230,7 +272,7 @@
   ],
   [
    3,
-   7.491,
+   7.262,
    10.307,
    8.25,
    10.827
@@ -238,13 +280,20 @@
   [
    3,
    3.432,
-   12.739,
+   12.725,
    3.952,
-   13.512
+   13.673
   ],
   [
    3,
-   7.491,
+   1.767,
+   12.335,
+   2.726,
+   12.855
+  ],
+  [
+   3,
+   7.262,
    5.984,
    8.25,
    6.504
@@ -276,6 +325,13 @@
    12.649,
    3.692,
    15.24
+  ],
+  [
+   3,
+   1.288,
+   10.727,
+   3.532,
+   12.435
   ],
   [
    3,
@@ -324,31 +380,31 @@
   ],
   [
    1,
-   9.588,
-   3.625,
-   10.546,
-   6.109
+   9.461,
+   2.565,
+   10.431,
+   4.964
   ],
   [
    1,
-   7.942,
-   5.304,
-   10.546,
-   6.109
+   8.32,
+   5.254,
+   9.461,
+   6.224
   ],
   [
    1,
-   8.228,
-   4.23,
-   9.516,
-   5.035
+   8.21,
+   3.555,
+   9.15,
+   4.495
   ],
   [
    1,
-   8.371,
-   3.088,
-   9.316,
-   3.948
+   8.43,
+   2.444,
+   9.27,
+   3.284
   ],
   [
    1,
@@ -436,6 +492,20 @@
   ],
   [
    1,
+   2.295,
+   11.748,
+   2.845,
+   12.698
+  ],
+  [
+   1,
+   1.188,
+   11.948,
+   1.808,
+   12.388
+  ],
+  [
+   1,
    1.145,
    5.534,
    5.896,
@@ -506,16 +576,16 @@
   ],
   [
    2,
-   5.025,
+   5.526,
    12.819,
-   7.425,
+   7.926,
    15.219
   ],
   [
    2,
-   4.425,
+   4.926,
    14.619,
-   8.025,
+   8.526,
    15.219
   ],
   [
@@ -541,10 +611,24 @@
   ],
   [
    2,
-   8.872,
-   10.608,
-   9.988,
-   11.615
+   8.466,
+   10.642,
+   9.516,
+   11.642
+  ],
+  [
+   2,
+   1.908,
+   10.627,
+   2.629,
+   11.177
+  ],
+  [
+   2,
+   1.188,
+   11.227,
+   1.808,
+   11.667
   ],
   [
    2,
@@ -583,6 +667,20 @@
   ],
   [
    2,
+   2.424,
+   3.504,
+   2.974,
+   4.455
+  ],
+  [
+   2,
+   1.188,
+   3.704,
+   1.808,
+   4.144
+  ],
+  [
+   2,
    10.589,
    3.827,
    11.806,
@@ -604,16 +702,16 @@
   ],
   [
    3,
-   4.595,
+   4.91,
    12.919,
-   6.795,
+   7.11,
    15.219
   ],
   [
    3,
-   4.145,
+   4.46,
    14.619,
-   7.245,
+   7.56,
    15.219
   ],
   [
@@ -629,6 +727,20 @@
    14.367,
    8.3,
    15.173
+  ],
+  [
+   3,
+   1.89,
+   10.627,
+   2.59,
+   11.177
+  ],
+  [
+   3,
+   1.188,
+   11.261,
+   1.808,
+   11.701
   ],
   [
    3,
@@ -716,6 +828,13 @@
   ],
   [
    0,
+   3.0,
+   0.9,
+   3.8,
+   1.6
+  ],
+  [
+   0,
    1.002,
    6.284,
    12.12,
@@ -748,13 +867,6 @@
    -0.25,
    17.142,
    0.15
-  ],
-  [
-   0,
-   1.3,
-   0.9,
-   1.9,
-   1.5
   ],
   [
    0,
@@ -793,9 +905,9 @@
   ],
   [
    2,
-   11.062,
+   11.122,
    10.865,
-   11.622,
+   11.682,
    11.425
   ]
  ],
@@ -1163,6 +1275,23 @@
    ]
   },
   {
+   "name": "guest_bath",
+   "lv": 1,
+   "box": [
+    1.1882,
+    10.6676,
+    0.45,
+    2.8449,
+    13.340499999999999,
+    3.4000000000000004
+   ],
+   "at": [
+    2.01655,
+    12.00405,
+    1.8499999999999999
+   ]
+  },
+  {
    "name": "kitchen",
    "lv": 1,
    "box": [
@@ -1197,6 +1326,23 @@
    ]
   },
   {
+   "name": "master_bath",
+   "lv": 2,
+   "box": [
+    1.1882,
+    10.6273,
+    3.75,
+    3.6892,
+    12.467699999999999,
+    6.7
+   ],
+   "at": [
+    2.4387,
+    11.5475,
+    5.15
+   ]
+  },
+  {
    "name": "master",
    "lv": 2,
    "box": [
@@ -1210,6 +1356,23 @@
    "at": [
     6.93315,
     12.95065,
+    5.15
+   ]
+  },
+  {
+   "name": "bed2_bath",
+   "lv": 2,
+   "box": [
+    1.1882,
+    2.4245,
+    3.75,
+    2.9737,
+    5.0827,
+    6.7
+   ],
+   "at": [
+    2.08095,
+    3.7536,
     5.15
    ]
   },
@@ -1244,6 +1407,23 @@
    "at": [
     7.205,
     8.4055,
+    8.45
+   ]
+  },
+  {
+   "name": "bed3_bath",
+   "lv": 3,
+   "box": [
+    1.1882,
+    10.6273,
+    7.05,
+    3.6319,
+    12.534799999999999,
+    10.0
+   ],
+   "at": [
+    2.41005,
+    11.58105,
     8.45
    ]
   },
@@ -1320,8 +1500,8 @@
   {
    "name": "Drawing room",
    "lv": 1,
-   "x": 8.844,
-   "y": 3.568,
+   "x": 8.85,
+   "y": 2.914,
    "z": 0.45,
    "h": 0.44,
    "fx": 0.0,
@@ -1340,7 +1520,7 @@
   {
    "name": "Living",
    "lv": 1,
-   "x": 11.419,
+   "x": 11.299,
    "y": 13.427,
    "z": 0.45,
    "h": 0.48,
@@ -1350,8 +1530,8 @@
   {
    "name": "Guest bedroom",
    "lv": 1,
-   "x": 6.504,
-   "y": 13.427,
+   "x": 6.354,
+   "y": 12.427,
    "z": 0.45,
    "h": 0.44,
    "fx": -1.0,
@@ -1360,7 +1540,7 @@
   {
    "name": "Family lounge",
    "lv": 2,
-   "x": 11.491,
+   "x": 11.321,
    "y": 9.131,
    "z": 3.75,
    "h": 0.48,
@@ -1370,7 +1550,7 @@
   {
    "name": "Master bedroom",
    "lv": 2,
-   "x": 9.488,
+   "x": 9.388,
    "y": 14.3,
    "z": 3.75,
    "h": 0.48,
@@ -1390,8 +1570,8 @@
   {
    "name": "Bedroom 2",
    "lv": 2,
-   "x": 8.7,
-   "y": 2.803,
+   "x": 8.47,
+   "y": 2.973,
    "z": 3.75,
    "h": 0.44,
    "fx": 0.0,
@@ -1473,35 +1653,56 @@
   ],
   [
    1,
-   6.01,
+   5.81,
    9.748,
    6.869,
    11.468
   ],
   [
+   1,
+   1.689,
+   12.54,
+   2.747,
+   14.26
+  ],
+  [
    2,
-   7.37,
+   7.269,
    9.707,
-   8.3,
+   8.371,
    11.427
   ],
   [
    2,
    2.889,
-   12.622,
+   12.649,
    4.609,
-   13.427
+   13.696
   ],
   [
    2,
-   7.441,
+   1.717,
+   11.668,
+   2.776,
+   13.388
+  ],
+  [
+   2,
+   7.269,
    5.384,
-   8.3,
+   8.357,
    7.104
   ],
   [
+   2,
+   1.717,
+   4.283,
+   2.776,
+   6.003
+  ],
+  [
    3,
-   7.441,
+   7.212,
    9.707,
    8.3,
    11.427
@@ -1509,13 +1710,20 @@
   [
    3,
    2.832,
-   12.689,
+   12.675,
    4.552,
-   13.562
+   13.723
   ],
   [
    3,
-   7.441,
+   1.717,
+   11.735,
+   2.776,
+   13.455
+  ],
+  [
+   3,
+   7.212,
    5.384,
    8.3,
    7.104
@@ -1551,20 +1759,63 @@
   "rug_cloud.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\rug_cloud.jpg",
   "rug_living.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\rug_living.jpg",
   "rug_lounge.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\rug_lounge.jpg",
+  "marble_01_g.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\marble_01_g.jpg",
+  "oak_wood_planks.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\tex\\oak_wood_planks\\diffuse.jpg",
+  "leafy_grass.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\tex\\leafy_grass\\diffuse.jpg",
+  "knitted_fleece_g.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\knitted_fleece_g.jpg",
+  "rough_linen_g.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\rough_linen_g.jpg",
+  "velour_velvet_g.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\velour_velvet_g.jpg",
+  "poly_wool_herringbone_g.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\poly_wool_herringbone_g.jpg",
+  "painted_plaster_wall.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\tex\\painted_plaster_wall\\diffuse.jpg",
+  "fabric_leather_02.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\tex\\fabric_leather_02\\diffuse.jpg",
+  "terry_cloth_g.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\terry_cloth_g.jpg",
+  "marble_01.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\tex\\marble_01\\diffuse.jpg",
   "terrazzo_tiles.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\tex\\terrazzo_tiles\\diffuse.jpg",
   "brass_vase_03_brass_vase_03_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_vase_03\\textures\\brass_vase_03_diff_1k.jpg",
   "tea_set_01_tea_set_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\tea_set_01\\textures\\tea_set_01_diff_1k.jpg",
+  "modern_arm_chair_01_modern_arm_chair_01_legs_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\modern_arm_chair_01\\textures\\modern_arm_chair_01_legs_diff_1k.jpg",
+  "modern_arm_chair_01_modern_arm_chair_01_pillow_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\modern_arm_chair_01\\textures\\modern_arm_chair_01_pillow_diff_1k.jpg",
   "Chandelier_02_Chandelier_02_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\Chandelier_02\\textures\\Chandelier_02_diff_1k.jpg",
+  "dining_chair_02_dining_chair_02_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\dining_chair_02\\textures\\dining_chair_02_diff_1k.jpg",
   "ceramic_vase_01_ceramic_vase_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\ceramic_vase_01\\textures\\ceramic_vase_01_diff_1k.jpg",
+  "brass_candleholders_brass_candleholders_02_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_candleholders\\textures\\brass_candleholders_02_diff_1k.jpg",
+  "brass_candleholders_brass_candleholders_candles_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_candleholders\\textures\\brass_candleholders_candles_diff_1k.jpg",
+  "brass_candleholders_brass_candleholders_flame_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_candleholders\\textures\\brass_candleholders_flame_diff_1k.jpg",
+  "wooden_bowl_02_wooden_bowl_02_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\wooden_bowl_02\\textures\\wooden_bowl_02_diff_1k.jpg",
+  "food_pomegranate_01_food_pomegranate_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\food_pomegranate_01\\textures\\food_pomegranate_01_diff_1k.jpg",
+  "lemon_lemon_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\lemon\\textures\\lemon_diff_1k.jpg",
+  "ceramic_vase_02_ceramic_vase_02_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\ceramic_vase_02\\textures\\ceramic_vase_02_diff_1k.jpg",
+  "brass_goblets_brass_goblet_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_goblets\\textures\\brass_goblet_01_diff_1k.jpg",
+  "brass_goblets_brass_goblet_02_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_goblets\\textures\\brass_goblet_02_diff_1k.jpg",
+  "brass_goblets_brass_goblet_03_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_goblets\\textures\\brass_goblet_03_diff_1k.jpg",
+  "ceramic_vase_04_ceramic_vase_04_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\ceramic_vase_04\\textures\\ceramic_vase_04_diff_1k.jpg",
+  "brass_vase_02_brass_vase_02_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_vase_02\\textures\\brass_vase_02_diff_1k.jpg",
+  "antique_ceramic_vase_01_antique_ceramic_vase_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\antique_ceramic_vase_01\\textures\\antique_ceramic_vase_01_diff_1k.jpg",
   "wooden_bowl_01_wooden_bowl_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\wooden_bowl_01\\textures\\wooden_bowl_01_diff_1k.jpg",
+  "side_table_tall_01_side_table_tall_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\side_table_tall_01\\textures\\side_table_tall_01_diff_1k.jpg",
+  "mid_century_lounge_chair_mid_century_lounge_chair_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\mid_century_lounge_chair\\textures\\mid_century_lounge_chair_diff_1k.jpg",
   "modern_ceiling_lamp_01_modern_ceiling_lamp_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\modern_ceiling_lamp_01\\textures\\modern_ceiling_lamp_01_diff_1k.jpg",
   "potted_plant_04_potted_plant_04_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\potted_plant_04\\textures\\potted_plant_04_diff_1k.jpg",
+  "vintage_electric_kettle_vintage_electric_kettle_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\vintage_electric_kettle\\textures\\vintage_electric_kettle_diff_1k.jpg",
+  "wooden_cutting_board_wooden_cutting_board_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\wooden_cutting_board\\textures\\wooden_cutting_board_diff_1k.jpg",
+  "brass_pan_01_brass_pan_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_pan_01\\textures\\brass_pan_01_diff_1k.jpg",
+  "wicker_basket_01_wicker_basket_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\wicker_basket_01\\textures\\wicker_basket_01_diff_1k.jpg",
+  "food_apple_01_food_apple_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\food_apple_01\\textures\\food_apple_01_diff_1k.jpg",
+  "bar_chair_round_01_bar_chair_round_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\bar_chair_round_01\\textures\\bar_chair_round_01_diff_1k.jpg",
   "ceramic_vase_03_ceramic_vase_03_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\ceramic_vase_03\\textures\\ceramic_vase_03_diff_1k.jpg",
+  "bronze_whale_statue_bronze_whale_statue_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\bronze_whale_statue\\textures\\bronze_whale_statue_diff_1k.jpg",
+  "alarm_clock_01_alarm_clock_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\alarm_clock_01\\textures\\alarm_clock_01_diff_1k.jpg",
+  "side_table_01_side_table_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\side_table_01\\textures\\side_table_01_diff_1k.jpg",
+  "Ottoman_01_Ottoman_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\Ottoman_01\\textures\\Ottoman_01_diff_1k.jpg",
   "brass_diya_lantern_brass_diya_lantern_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_diya_lantern\\textures\\brass_diya_lantern_diff_1k.jpg",
   "brass_pot_01_brass_pot_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\brass_pot_01\\textures\\brass_pot_01_diff_1k.jpg",
-  "shrub_03_shrub_03_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\shrub_03\\textures\\shrub_03_diff_1k.jpg",
+  "searsia_lucida_searsia_lucida_diff_2k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\searsia_lucida\\textures\\searsia_lucida_diff_2k.jpg",
+  "wooden_lantern_01_wooden_lantern_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\wooden_lantern_01\\textures\\wooden_lantern_01_diff_1k.jpg",
+  "wooden_lantern_01_wooden_lantern_01_glass_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\wooden_lantern_01\\textures\\wooden_lantern_01_glass_diff_1k.jpg",
   "rough_concrete.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\tex\\rough_concrete\\diffuse.jpg",
-  "hedge.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\gen\\hedge.jpg",
+  "tree_small_02_tree_small_02_branch_diff_2k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\tree_small_02\\textures\\tree_small_02_branch_diff_2k.jpg",
+  "tree_small_02_tree_small_02_leaves_diff_2k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\tree_small_02\\textures\\tree_small_02_leaves_diff_2k.jpg",
+  "tree_small_02_tree_small_02_diff_2k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\tree_small_02\\textures\\tree_small_02_diff_2k.jpg",
   "calathea_orbifolia_01_calathea_orbifolia_01_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\calathea_orbifolia_01\\textures\\calathea_orbifolia_01_diff_1k.jpg",
   "pachira_aquatica_01_pachira_aquatica_01_bark_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\pachira_aquatica_01\\textures\\pachira_aquatica_01_bark_diff_1k.jpg",
   "pachira_aquatica_01_pachira_aquatica_01_leaves_diff_1k.jpg": "C:\\WORKPLACE\\WORK\\lumbini-tour\\assets_src\\models\\pachira_aquatica_01\\textures\\pachira_aquatica_01_leaves_diff_1k.jpg",
@@ -1572,6 +1823,15 @@
  },
  "lamps": [
   [
+   5.109,
+   7.204,
+   2.55,
+   "POINT",
+   1,
+   0.92,
+   0.82
+  ],
+  [
    7.512,
    2.809,
    3.38,
@@ -1608,8 +1868,17 @@
    0.72
   ],
   [
-   8.844,
-   4.632,
+   9.981,
+   5.319,
+   1.95,
+   "POINT",
+   1,
+   0.8,
+   0.58
+  ],
+  [
+   8.68,
+   4.024,
    2.8,
    "POINT",
    1,
@@ -1680,6 +1949,15 @@
    0.72
   ],
   [
+   11.643,
+   11.883,
+   1.52,
+   "POINT",
+   1,
+   0.8,
+   0.58
+  ],
+  [
    3.405,
    11.108,
    3.38,
@@ -1723,6 +2001,24 @@
    1,
    0.86,
    0.72
+  ],
+  [
+   2.017,
+   12.004,
+   3.38,
+   "SPOT",
+   1,
+   0.86,
+   0.72
+  ],
+  [
+   2.017,
+   12.004,
+   3.1,
+   "POINT",
+   1,
+   0.8,
+   0.58
   ],
   [
    4.007,
@@ -1777,6 +2073,15 @@
    1,
    0.82,
    0.62
+  ],
+  [
+   5.223,
+   7.204,
+   5.85,
+   "POINT",
+   1,
+   0.92,
+   0.82
   ],
   [
    6.582,
@@ -1869,6 +2174,24 @@
    0.72
   ],
   [
+   2.439,
+   11.547,
+   6.68,
+   "SPOT",
+   1,
+   0.86,
+   0.72
+  ],
+  [
+   2.439,
+   11.547,
+   6.4,
+   "POINT",
+   1,
+   0.8,
+   0.58
+  ],
+  [
    4.007,
    3.088,
    6.68,
@@ -1914,6 +2237,24 @@
    0.6
   ],
   [
+   2.081,
+   3.754,
+   6.68,
+   "SPOT",
+   1,
+   0.86,
+   0.72
+  ],
+  [
+   2.081,
+   3.754,
+   6.4,
+   "POINT",
+   1,
+   0.8,
+   0.58
+  ],
+  [
    9.259,
    5.357,
    6.68,
@@ -1930,6 +2271,15 @@
    1,
    0.7,
    0.4
+  ],
+  [
+   5.223,
+   7.204,
+   9.15,
+   "POINT",
+   1,
+   0.92,
+   0.82
   ],
   [
    7.205,
@@ -1995,6 +2345,24 @@
    0.72
   ],
   [
+   2.41,
+   11.581,
+   9.98,
+   "SPOT",
+   1,
+   0.86,
+   0.72
+  ],
+  [
+   2.41,
+   11.581,
+   9.7,
+   "POINT",
+   1,
+   0.8,
+   0.58
+  ],
+  [
    4.007,
    5.684,
    9.65,
@@ -2020,6 +2388,24 @@
    1,
    0.8,
    0.6
+  ],
+  [
+   11.685,
+   11.184,
+   7.3,
+   "POINT",
+   1,
+   0.7,
+   0.4
+  ],
+  [
+   11.685,
+   14.434,
+   7.3,
+   "POINT",
+   1,
+   0.7,
+   0.4
   ],
   [
    12.45,
@@ -2136,7 +2522,18 @@
   "x": 6.005699999999999,
   "y": 7.203749999999999,
   "out": 0.85,
-  "badgeDy": 0.62,
+  "badgeDy": 0.9715500000000006,
+  "faces": [
+   5.955699999999999,
+   6.0701,
+   6.0701
+  ],
+  "door": [
+   6.5122,
+   7.8953,
+   2.15
+  ],
+  "wallT": 0.12,
   "levels": [
    1,
    2,
@@ -2146,6 +2543,11 @@
    "G",
    "1",
    "2"
-  ]
+  ],
+  "wallY": [
+   6.2437,
+   8.1638
+  ],
+  "doorStyle": 2
  }
 }

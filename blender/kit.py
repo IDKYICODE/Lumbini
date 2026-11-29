@@ -86,7 +86,12 @@ TV_BLACK = mat('tvBlack', '#0B0C0E', .08, gloss=.6)
 def blk(lv, x0, y0, x1, y1): blockrect(lv, x0, y0, x1, y1)
 
 # ---------------------------------------------------------------- walls with openings
-def wall(axis, line, a, b, z0, z1, t, mat_in=PAINT, mat_out=None, openings=(), skirt=None):
+def wall(axis, line, a, b, z0, z1, t, *args, **kw):
+    """Registered as one 'wall' item for the alignment check; see _wall_body."""
+    with item(f'wall {axis}={line:.2f} [{a:.1f}..{b:.1f}]', 'wall'): _wall_body(axis, line, a, b, z0, z1, t, *args, **kw)
+
+
+def _wall_body(axis, line, a, b, z0, z1, t, mat_in=PAINT, mat_out=None, openings=(), skirt=None):
     """Straight wall centred on `line`; axis 'x' runs along x (at y=line), 'y' runs along y (at x=line).
     openings: dicts a, b (along the wall), s (sill height above z0), h (head height above z0), kind: door | window | gap.
     mat_out: material of the outer half (external walls); the inner half takes mat_in."""
@@ -113,7 +118,8 @@ def wall(axis, line, a, b, z0, z1, t, mat_in=PAINT, mat_out=None, openings=(), s
         k = op.get('kind')
         if k == 'window': window(axis, line, op['a'], op['b'], z0 + s, z0 + h, t, op.get('mull', 1.2), op.get('slide', False))
         if k == 'door': door(axis, line, op['a'], op['b'], z0, z0 + h, t, op.get('mat', WALNUT), op.get('face', 1))
-        if k == 'open': open_door(axis, line, op['a'], op['b'], z0, z0 + h, t, op.get('mat', WALNUT), op.get('face', 1), op.get('leaves', 1))
+        if k == 'open':
+            with item(f'door leaf {axis}={line:.2f}', 'door', op.get('lv')): open_door(axis, line, op['a'], op['b'], z0, z0 + h, t, op.get('mat', WALNUT), op.get('face', 1), op.get('leaves', 1))
         if k == 'slide': slider(axis, line, op['a'], op['b'], z0, z0 + h, t)
         if 'lv' in op and k in ('gap', 'open', 'slide'):
             a2 = (op['a'] + op['b']) / 2 if k == 'slide' else op['a']
@@ -131,9 +137,10 @@ def wall(axis, line, a, b, z0, z1, t, mat_in=PAINT, mat_out=None, openings=(), s
 def _skirt(axis, at, a, b, z0, gaps):
     cur = a
     for g in sorted(gaps, key=lambda o: o['a']) + [{'a': b, 'b': b}]:
-        if g['a'] - cur > .02:
-            if axis == 'x': box(cur, at - .007, z0 + .02, g['a'], at + .007, z0 + .11, TRIM)
-            else: box(at - .007, cur, z0 + .02, at + .007, g['a'], z0 + .11, TRIM)
+        e0, e1 = cur + (.004 if cur > a else 0), g['a'] - (.004 if g['a'] < b else 0)     # stop 4 mm short of each opening's reveal
+        if e1 - e0 > .02:
+            if axis == 'x': box(e0, at - .007, z0 + .02, e1, at + .007, z0 + .11, TRIM)
+            else: box(at - .007, e0, z0 + .02, at + .007, e1, z0 + .11, TRIM)
         cur = g['b']
 
 
@@ -160,7 +167,8 @@ def _frame3(axis, line, a, b, z0, z1, t):
     def fr(s0, s1, h0, h1):
         if axis == 'x': box(s0, line - (t + .03) / 2, h0, s1, line + (t + .03) / 2, h1, TRIM, bevel=.003)
         else: box(line - (t + .03) / 2, s0, h0, line + (t + .03) / 2, s1, h1, TRIM, bevel=.003)
-    fr(a - f, a, z0, z1 + f); fr(b, b + f, z0, z1 + f); fr(a - f, b + f, z1, z1 + f)
+    e = .006                       # the frame's inner faces stand 6 mm into the opening: never in the plane of the wall reveal
+    fr(a - f, a + e, z0, z1 + f); fr(b - e, b + f, z0, z1 + f); fr(a - f, b + f, z1 - e, z1 + f)
 
 
 def open_door(axis, line, a, b, z0, z1, t, m=WALNUT, face=1, leaves=1):
@@ -321,7 +329,7 @@ def rug(x0, y0, x1, y1, m, z):
     box(x0, y0, z, x1, y1, z + .012, m, uv='fit', bevel=.004)
 
 
-OWN_POT = ('potted_plant_02', 'potted_plant_04')       # these scans come in their own pot
+OWN_POT = ('potted_plant_01', 'potted_plant_02', 'potted_plant_04')       # these scans come in their own pot
 
 
 PLANT_REQ = []
@@ -347,6 +355,12 @@ def place_plants(levels_z):
         base = r['z'] if own_pot else r['z'] + r['ph'] * .86
         with zone(r['zone']):
             objs = model(r['name'], r['x'], r['y'], base, height=r['h'], variant=r['variant'])
+        if not own_pot:     # centre the stem, not the canopy, in the pot: the stem base is the lowest 4 cm of the scan
+            from mathutils import Matrix as _Mt
+            low = [p.co for o in objs for p in o.data.vertices if p.co.z < base + .04]
+            if low:
+                sx_, sy_ = sum(p.x for p in low) / len(low) - r['x'], sum(p.y for p in low) / len(low) - r['y']
+                for o in objs: o.data.transform(_Mt.Translation((-sx_, -sy_, 0)))
         v = [p.co for o in objs for p in o.data.vertices if p.co.z > base + .05] or [p.co for o in objs for p in o.data.vertices]
         xs = sorted(p.x for p in v); ys = sorted(p.y for p in v); k = max(0, len(xs) // 50)
         hx, hy = (xs[-1 - k] - xs[k]) / 2 + .07, (ys[-1 - k] - ys[k]) / 2 + .07         # canopy half-size + 7 cm air
@@ -382,6 +396,12 @@ def place_plants(levels_z):
                 pr, ph = r['pr'], r['ph']
                 lathe(px, py, r['z'], [(pr * .75, 0), (pr, ph * .1), (pr, ph), (pr - .02, ph), (pr - .03, ph * .9)], r['pot'], 28)
                 cyl(px, py, r['z'] + ph * .86, r['z'] + ph * .88, pr - .03, SOIL, 20)
+        cos = [tuple(v.co) for o in objs for v in o.data.vertices]
+        lo_ = [min(c[i] for c in cos) for i in range(3)]; hi_ = [max(c[i] for c in cos) for i in range(3)]
+        if not own_pot: lo_ = [min(lo_[0], px - r['pr']), min(lo_[1], py - r['pr']), r['z']]
+        on_floor = abs(r['z'] - levels_z[lv]) < .05
+        lib.ITEMS.append({'name': r['name'], 'kind': 'plant' if on_floor else 'decor', 'shelf': not on_floor, 'lv': lv, 'lo': lo_, 'hi': hi_, 'allow': [],
+                          'pot': [round(px - r['pr'], 3), round(py - r['pr'], 3), round(px + r['pr'], 3), round(py + r['pr'], 3)]})
         rr = .26 if own_pot else r['pr'] + .04
         LAYOUT['block'].append([lv, round(px - rr, 3), round(py - rr, 3), round(px + rr, 3), round(py + rr, 3)])
 
@@ -410,10 +430,12 @@ def bed(w=1.95, L=2.15, quilt=LINEN_W, throw=TAUPE, head=None):
 
 
 def _bed(w, L, quilt, throw, head):
+    box(-w / 2 + .12, -L / 2 + .12, 0, w / 2 - .12, L / 2 - .12, .08, BLACKM)             # recessed plinth
     box(-w / 2 - .08, -L / 2, .08, w / 2 + .08, L / 2, .32, WALNUT, bevel=.02)          # base
     box(-w / 2, -L / 2 + .02, .32, w / 2, L / 2 - .05, .56, LINEN_W, bevel=.08, seg=2)   # mattress
-    box(-w / 2 - .02, -L / 2 + .02, .5, w / 2 + .02, L / 2 - .45, .6, quilt, bevel=.06, seg=2)
-    box(-w / 2 - .03, -L / 2 + .05, .58, w / 2 + .03, -L / 2 + .55, .63, throw, bevel=.04, seg=2)   # throw at the foot
+    box(-w / 2 - .025, -L / 2 - .005, .38, w / 2 + .025, L / 2 - .45, .6, quilt, bevel=.05, seg=2)     # quilt: over the top and down the sides
+    box(-w / 2 - .035, -L / 2 - .015, .595, w / 2 + .035, -L / 2 + .5, .625, throw, bevel=.012, seg=2)  # throw: across the foot ...
+    box(-w / 2 - .035, -L / 2 - .04, .42, w / 2 + .035, -L / 2 - .008, .625, throw, bevel=.012, seg=2)   # ... and folded down over its end
     for sx in (-w / 4, w / 4):
         box(sx - .36, L / 2 - .5, .56, sx + .36, L / 2 - .12, .74, LINEN_W, bevel=.07, seg=2)
         box(sx - .3, L / 2 - .62, .58, sx + .3, L / 2 - .45, .9, PILLOW_A, bevel=.06, seg=2)
@@ -433,6 +455,7 @@ def nightstand(lamp=True):
 def wardrobe(w, h=2.7, d=.62, m=WALNUT_V, n=None):
     n = n or max(2, round(w / .55))
     box(-w / 2, -d, 0, w / 2, 0, .08, BLACKM)
+    box(-w / 2, -d, h, w / 2, 0, CH - .002, m, bevel=.003)                       # filler panel up to the ceiling: no gap on top
     for i in range(n):
         x0 = -w / 2 + w * i / n
         box(x0 + .003, -d, .08, x0 + w / n - .003, -.02, h, m, bevel=.003)
@@ -472,6 +495,15 @@ def card_tree(x, y, h, crown, leaf=LEAF_G, n=26, seed=0, avoid=()):
 
 
 # ---------------------------------------------------------------- world + bake lights
+PORTALS = []
+
+
+def portal(x, y, z, w, h, facing):
+    """Cycles light portal over a glazed opening (from archviz practice): guides sky sampling through big windows, so
+    interior bakes converge with far less noise. facing: direction from outside into the room, '+x' '-x' '+y' '-y'."""
+    PORTALS.append((x, y, z, w, h, facing))
+
+
 def lighting(sc, SUN_AZ=30., SUN_EL=35., SUN_AZ_HDRI=0.):
     w = bpy.data.worlds.new('sky'); sc.world = w; w.use_nodes = True
     nt = w.node_tree; bg = nt.nodes['Background']
@@ -483,6 +515,10 @@ def lighting(sc, SUN_AZ=30., SUN_EL=35., SUN_AZ_HDRI=0.):
     # the sun: late-afternoon light from the south-west, so it rakes the front facade and the jaali
     bpy.ops.object.light_add(type='SUN', rotation=(math.radians(90 - SUN_EL), 0, math.radians(SUN_AZ)))
     s = bpy.context.object; s.data.energy = 4.2; s.data.color = (1., .9, .78); s.data.angle = math.radians(1.2); s.name = 'Sun'
+    for (x, y, z, w, h, f) in PORTALS:      # area light points down -z by default: turn it to face into the room
+        rot = {'+y': (math.pi / 2, 0, 0), '-y': (-math.pi / 2, 0, 0), '+x': (math.pi / 2, 0, -math.pi / 2), '-x': (math.pi / 2, 0, math.pi / 2)}[f]
+        bpy.ops.object.light_add(type='AREA', location=(x, y, z), rotation=rot); o = bpy.context.object
+        o.data.shape = 'RECTANGLE'; o.data.size, o.data.size_y = w, h; o.data.cycles.is_portal = True; o.name = 'Portal'
     for L in LIGHTS:
         kind = L[0]
         if kind == 'SPOT':
@@ -505,3 +541,113 @@ def lighting(sc, SUN_AZ=30., SUN_EL=35., SUN_AZ_HDRI=0.):
 
 
 SUN_AZ, SUN_EL, SUN_AZ_HDRI = -35., 38., 0.
+
+# ---------------------------------------------------------------- real trees (photoscanned models, thinned for phones)
+_TREE_T = {}
+
+
+def _thin(o, keep, grow, dec, seed, wood=None):
+    """Leaf clusters (connected pieces using a leaf material): keep a random fraction, enlarge the survivors about
+    their own centre so the canopy keeps its density. Then decimate leaves by `dec` and bark/branches by `wood`
+    (scanned bark is very dense and is most of the triangles)."""
+    import bmesh as _bm
+    r = random.Random(seed)
+    leaf = {i for i, m in enumerate(o.data.materials) if m and 'lea' in m.name.lower()}
+    bm = _bm.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table()
+    seen, drop = set(), []
+    for f in bm.faces:
+        if f.index in seen or f.material_index not in leaf: continue
+        isl = []; st = [f]; seen.add(f.index)
+        while st:
+            g = st.pop(); isl.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen: seen.add(h.index); st.append(h)
+        if r.random() > keep: drop.extend(isl); continue
+        vs = {v for g in isl for v in g.verts}; c = sum((v.co for v in vs), Vector()) / len(vs)
+        for v in vs: v.co = c + (v.co - c) * grow
+    _bm.ops.delete(bm, geom=drop, context='FACES')
+    bm.to_mesh(o.data); bm.free()
+    wood = dec / 4 if wood is None else wood
+    parts = []                                       # split by material, decimate each at its own ratio, join back
+    for idx in range(len(o.data.materials)):
+        bm = _bm.new(); bm.from_mesh(o.data)
+        _bm.ops.delete(bm, geom=[f for f in bm.faces if f.material_index != idx], context='FACES')
+        if not bm.faces: bm.free(); continue
+        me = bpy.data.meshes.new(f'{o.name}_{idx}'); bm.to_mesh(me); bm.free()
+        for m in o.data.materials: me.materials.append(m)
+        po = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(po)
+        ratio = dec if idx in leaf else wood
+        if ratio < 1:
+            bpy.context.view_layer.objects.active = po
+            d = po.modifiers.new('dec', 'DECIMATE'); d.ratio = ratio; bpy.ops.object.modifier_apply(modifier='dec')
+        parts.append(po)
+    bpy.ops.object.select_all(action='DESELECT')
+    for po in parts: po.select_set(True)
+    o.select_set(True); bpy.context.view_layer.objects.active = o
+    o.data = bpy.data.meshes.new(o.name)             # empty the original, then join the decimated parts into it
+    for m in parts[0].data.materials: o.data.materials.append(m)
+    bpy.ops.object.join()
+
+
+def tree(name, x, y, z, height, rot=0., keep=.3, grow=1.4, dec=.2, avoid=(), variant=0, wood=None, inside=None, shift=2., fit=False):
+    """A photoscanned tree, imported and thinned once per (name, keep, grow, dec, variant), then copied for each
+    placement. avoid: world rectangles (x0, y0, x1, y1) no leaf may enter (the house). inside: the rectangle the
+    whole tree must stay in (the compound walls): it is moved inward up to `shift` m, and leaves still outside are cut."""
+    from mathutils import Matrix as _M
+    key = (name, keep, grow, dec, variant, wood)
+    if key not in _TREE_T:
+        lib._frame.append(_M.Identity(4))
+        try: objs = model(name, 0, 0, 0, height=10., variant=variant, max_faces=10 ** 9)
+        finally: lib._frame.pop()
+        for o in objs:
+            lib.MODELS.remove(o); _thin(o, keep, grow, dec, hash(key) & 0xffff, wood)
+            o.hide_render = True; o.hide_viewport = True; o['zone'] = '_template'
+        _TREE_T[key] = objs
+        print('TREE template', name, sum(len(o.data.polygons) for o in objs), 'faces')
+    M = lib._frame[-1] @ _M.Translation((x, y, z)) @ _M.Rotation(math.radians(rot), 4, 'Z') @ _M.Scale(height / 10., 4)
+    if inside and fit:      # too wide for its yard: scale the whole tree down about its base until it fits
+        P = [M @ v.co for t in _TREE_T[key] for v in t.data.vertices]
+        k = max(float(fit) if fit is not True else 0., min(1., *[(inside[i + 2] - inside[i]) / max(1e-6, max(p[i] for p in P) - min(p[i] for p in P)) for i in range(2)]))   # fit=0.55: never smaller; the rest is trimmed
+        if k < 1:
+            M = _M.Translation((x, y, z)) @ _M.Scale(k * .97, 4) @ _M.Translation((-x, -y, -z)) @ M
+            print(f'TREE {name} scaled to {k * .97:.2f} ({height * k * .97:.1f} m) to fit its yard')
+    if inside:              # move the whole tree so its spread clears the walls (as far as `shift` allows)
+        P = [M @ v.co for t in _TREE_T[key] for v in t.data.vertices]
+        lo = [min(p[i] for p in P) for i in range(2)]; hi = [max(p[i] for p in P) for i in range(2)]
+        d = []
+        for i in range(2):
+            a, b = inside[i], inside[i + 2]
+            mv = (a - lo[i]) if lo[i] < a else (b - hi[i]) if hi[i] > b else 0.
+            if hi[i] - lo[i] > b - a: mv = (a + b) / 2 - (lo[i] + hi[i]) / 2     # wider than the yard: centre it
+            d.append(max(-shift, min(shift, mv)))
+        if d[0] or d[1]:
+            M = _M.Translation((d[0], d[1], 0)) @ M
+            print(f'TREE {name} moved {d[0]:+.2f}, {d[1]:+.2f} m to stay inside the walls')
+    out = []
+    for t in _TREE_T[key]:
+        o = t.copy(); o.data = t.data.copy(); bpy.context.scene.collection.objects.link(o) if o.name not in bpy.context.scene.collection.objects else None
+        o.hide_render = False; o.hide_viewport = False
+        o.data.transform(M); o.matrix_world = _M.Identity(4)
+        o['zone'] = lib._zone[-1]; o.name = f'plt_{name}'
+        if inside:     # anything still poking through the compound wall is cut
+            import bmesh as _bm
+            a0, b0, a1, b1 = inside
+            bm = _bm.new(); bm.from_mesh(o.data)
+            gone = [f for f in bm.faces if any(not (a0 < v.co.x < a1 and b0 < v.co.y < b1) for v in f.verts)]
+            if gone: print(f'TREE {name}: {len(gone)} faces cut at the wall')
+            _bm.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(o.data); bm.free()
+        if avoid:      # cut leaves that would grow into the house
+            import bmesh as _bm
+            bm = _bm.new(); bm.from_mesh(o.data)
+            gone = [f for f in bm.faces if any(a0 < f.calc_center_median().x < a1 and b0 < f.calc_center_median().y < b1 for a0, b0, a1, b1 in avoid)]
+            _bm.ops.delete(bm, geom=gone, context='FACES'); bm.to_mesh(o.data); bm.free()
+        lib.MODELS.append(o); out.append(o)
+    return out
+
+
+def trees_done():
+    """Drop the hidden tree templates (they must not reach the bake or the walk grid)."""
+    for objs in _TREE_T.values():
+        for o in objs: bpy.data.objects.remove(o)
+    _TREE_T.clear()

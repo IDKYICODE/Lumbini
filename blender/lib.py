@@ -42,7 +42,7 @@ def gpu():
             if any(d.type == kind for d in prefs.devices): break
         except TypeError:
             pass
-    for d in prefs.devices: d.use = True
+    for d in prefs.devices: d.use = d.type != 'CPU'           # GPU only: the CPU as co-renderer slows it and eats RAM
     bpy.context.scene.cycles.device = 'GPU'
 
 
@@ -63,9 +63,13 @@ def tex_path(name):
     return SRC / 'tex' / name / 'diffuse.jpg'
 
 
+SWAP = {}             # texture -> replacement (e.g. a generated texture -> its photoscan), applied in mat()
+
+
 def mat(name, color='#FFFFFF', rough=.6, metal=0., tex=None, tile=1., emit=None, es=0., kind='std', gloss=0., alpha=None, double=False):
     """tile: metres per texture repeat (number or (u, v)). alpha: texture with alpha (leaves)."""
     if name in _mats: return _mats[name]
+    if isinstance(tex, str) and tex in SWAP: tex = SWAP[tex]
     m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; p = nt.nodes['Principled BSDF']
     L = lin(color)
@@ -85,13 +89,37 @@ def mat(name, color='#FFFFFF', rough=.6, metal=0., tex=None, tile=1., emit=None,
         if alpha:
             nt.links.new(t.outputs['Alpha'], p.inputs['Alpha'])
             m['k'] = 'alpha' if kind == 'alpha' else 'cut'     # cut: alpha-tested but lightmapped
-    if emit:
+    if emit and kind == 'night':
+        m['emit'] = emit; m['es'] = es          # evening-only glow: never lights the bake
+    elif emit:
         p.inputs['Emission Color'].default_value = (*lin(emit), 1); p.inputs['Emission Strength'].default_value = es
         m['emit'] = emit; m['es'] = es
     if kind == 'glass':
         p.inputs['Transmission Weight'].default_value = 1; p.inputs['Roughness'].default_value = 0
     m.use_backface_culling = not double
     _mats[name] = m
+    return m
+
+
+def retex(m, tex, tile=None, tint=None, gloss=None, rough=None):
+    """Swap a material onto another texture (e.g. a kit material onto a photoscan). Call before any geometry using
+    it is emitted: world UVs are computed from m['tile'] at emit time."""
+    path = tex_path(tex); web = tex if tex.endswith(('.jpg', '.png')) else f'{tex}.jpg'
+    IMAGES[web] = path; m['tex'] = web
+    nt = m.node_tree; p = nt.nodes['Principled BSDF']
+    t = next((n for n in nt.nodes if n.type == 'TEX_IMAGE'), None)
+    mix = next((n for n in nt.nodes if n.type == 'MIX'), None)
+    if t is None:
+        t = nt.nodes.new('ShaderNodeTexImage'); uv = nt.nodes.new('ShaderNodeUVMap'); uv.uv_map = 'UVMap'
+        nt.links.new(uv.outputs['UV'], t.inputs['Vector'])
+        mix = nt.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'; mix.blend_type = 'MULTIPLY'; mix.inputs['Factor'].default_value = 1
+        nt.links.new(t.outputs['Color'], mix.inputs['A']); nt.links.new(mix.outputs['Result'], p.inputs['Base Color'])
+        mix.inputs['B'].default_value = (*lin(m.get('tint', '#FFFFFF')), 1)
+    t.image = bpy.data.images.load(str(path), check_existing=True)
+    if tile is not None: m['tile'] = list(tile) if isinstance(tile, (tuple, list)) else [tile, tile]
+    if tint: m['tint'] = tint; mix.inputs['B'].default_value = (*lin(tint), 1)
+    if gloss is not None: m['gloss'] = gloss
+    if rough is not None: p.inputs['Roughness'].default_value = rough
     return m
 
 
@@ -108,12 +136,12 @@ class Zone:
 ZONES = {}
 _zone = ['ext']
 _frame = [Matrix.Identity(4)]
-FX_KINDS = ('glass', 'water', 'emit', 'alpha')   # kept out of the lightmap (own object per zone)
+FX_KINDS = ('glass', 'water', 'emit', 'alpha', 'night')   # kept out of the lightmap (own object per zone)
 
 
 def _suffix(kind):
     """glass/water: hidden while baking; emit/alpha: lit-up or cut-out, not lightmapped."""
-    return '_glass' if kind in ('glass', 'water') else '_fx' if kind in ('emit', 'alpha') else ''
+    return '_glass' if kind in ('glass', 'water') else '_night' if kind == 'night' else '_fx' if kind in ('emit', 'alpha') else ''
 
 
 def Z(name=None):
@@ -139,11 +167,44 @@ def frame(x=0., y=0., z=0., rot=0.):
     finally: _frame.pop()
 
 
+# ---------------------------------------------------------------- item registry (for the alignment check, tools/qa.py)
+ITEMS = []
+_item = []
+
+
+@contextmanager
+def item(name, kind='furn', lv=None, allow=()):
+    """Everything emitted inside is one placed thing; its world bounding box goes to build/items.json.
+    kind: furn (stands on the floor) | under (chair/stool that tucks under a table) | table | decor (rests on
+    something) | rug | hang (wall/ceiling mounted) | fixture (bath/kitchen, wall or floor) | plant | wall.
+    allow: names of items this one may overlap on purpose."""
+    rec = {'name': name, 'kind': kind, 'lv': lv, 'lo': [1e9] * 3, 'hi': [-1e9] * 3, 'allow': list(allow)}
+    _item.append(rec)
+    try: yield rec
+    finally:
+        _item.pop()
+        if rec['lo'][0] < 1e8:
+            ITEMS.append(rec)
+            if kind != 'door':
+                for outer in _item: _grow_rec(outer, rec['lo'], rec['hi'])
+
+
+def _grow_rec(rec, lo, hi):
+    for i in range(3): rec['lo'][i] = min(rec['lo'][i], lo[i]); rec['hi'][i] = max(rec['hi'][i], hi[i])
+
+
+def _grow(cos):
+    if not _item or not cos: return
+    lo = [min(c[i] for c in cos) for i in range(3)]; hi = [max(c[i] for c in cos) for i in range(3)]
+    _grow_rec(_item[-1], lo, hi)
+
+
 def _emit(bm, m, uvmode='world', rot_uv=False):
     """Append bmesh geometry (local coords) to the current zone."""
     M = _frame[-1]
     bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
     bm.normal_update()
+    if _item: _grow([tuple(v.co) for v in bm.verts])
     kind = m.get('k', 'std')
     zn = _zone[-1] + _suffix(kind)
     zo = Z(zn); base = len(zo.V); mi = zo.mat_index(m)
@@ -264,6 +325,7 @@ def picture(axis, at, a0, a1, z0, z1, m, facing=1, inset=.0):
 
 def _emit_fixed_uv(bm, m, uvs):
     M = _frame[-1]; bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
+    if _item: _grow([tuple(v.co) for v in bm.verts])
     kind = m.get('k', 'std'); zn = _zone[-1] + _suffix(kind)
     zo = Z(zn); base = len(zo.V); mi = zo.mat_index(m)
     zo.V.extend(tuple(v.co) for v in bm.verts)
@@ -273,7 +335,7 @@ def _emit_fixed_uv(bm, m, uvs):
 
 
 # ---------------------------------------------------------------- imported models (Poly Haven, CC0)
-PLANTS = ('plant', 'shrub', 'fern', 'anthurium', 'calathea', 'pachira', 'sorrel')
+PLANTS = ('plant', 'shrub', 'fern', 'anthurium', 'calathea', 'pachira', 'sorrel', 'tree', 'searsia')
 def is_plant(name): return any(k in name for k in PLANTS)
 
 
@@ -290,6 +352,7 @@ def model(name, x, y, z, height=None, width=None, rot=0., scale=None, max_faces=
     bpy.context.view_layer.update()
     objs = [o for o in new if o.type == 'MESH']
     for o in objs:                                   # bake parent transforms into the mesh, drop empties
+        if o.data.shape_keys: o.shape_key_clear()           # some scans carry shape keys; they block decimation
         o.data = o.data.copy(); o.data.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix.Identity(4)
     for o in new:
         if o.type != 'MESH': bpy.data.objects.remove(o)
@@ -353,6 +416,7 @@ def model(name, x, y, z, height=None, width=None, rot=0., scale=None, max_faces=
                     c3 = p.inputs['Base Color'].default_value
                     srgb = [(1.055 * c ** (1 / 2.4) - .055) if c > .0031308 else c * 12.92 for c in c3[:3]]
                     mm['tint'] = '#' + ''.join(f'{int(max(0, min(1, v)) * 255):02X}' for v in srgb)
+    if _item: _grow([tuple(v.co) for o in objs for v in o.data.vertices])
     MODELS.extend(objs)
     return objs
 
@@ -412,4 +476,5 @@ def finish(sc, extra=None):
     LAYOUT['images'] = {k: str(v) for k, v in IMAGES.items()}
     if extra: LAYOUT.update(extra)
     json.dump(LAYOUT, open(OUT / 'layout.json', 'w'), indent=1)
+    json.dump(ITEMS, open(OUT / 'items.json', 'w'), indent=0)
     print('ZONES', {k: len(v.F) for k, v in ZONES.items()}, 'MODELS', len(MODELS), 'MATS', len(_mats))

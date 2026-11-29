@@ -8,10 +8,10 @@
     "day",
     "night"
    ],
-   "plants": null,
+   "plants": "zones/ext_plants.glb",
    "lmax": {
-    "day": 13.118,
-    "night": 14.8647
+    "day": 16.2321,
+    "night": 16.4686
    }
   },
   "gf": {
@@ -24,8 +24,8 @@
    ],
    "plants": "zones/gf_plants.glb",
    "lmax": {
-    "day": 10.5196,
-    "night": 10.9925
+    "day": 11.2488,
+    "night": 11.3441
    }
   },
   "ff": {
@@ -38,8 +38,8 @@
    ],
    "plants": "zones/ff_plants.glb",
    "lmax": {
-    "day": 13.3749,
-    "night": 13.4663
+    "day": 11.1557,
+    "night": 11.2524
    }
   },
   "sf": {
@@ -52,13 +52,13 @@
    ],
    "plants": "zones/sf_plants.glb",
    "lmax": {
-    "day": 5.4717,
-    "night": 5.498
+    "day": 7.9374,
+    "night": 7.9504
    }
   },
   "site": {
    "glb": "zones/site.glb",
-   "fx": "zones/site_fx.glb",
+   "fx": null,
    "light": "light/site.jpg",
    "moods": [
     "day",
@@ -66,8 +66,8 @@
    ],
    "plants": null,
    "lmax": {
-    "day": 2.8439,
-    "night": 0.1023
+    "day": 2.5747,
+    "night": 0.0887
    }
   }
  },

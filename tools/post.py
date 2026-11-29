@@ -69,3 +69,11 @@ if not sky_n.exists():     # dusk: deep indigo overhead, a warm afterglow on the
 shutil.copy(OUT / 'layout.json', WEB / 'layout.json')
 json.dump(man, open(WEB / 'scene.json', 'w'), indent=1)
 print('scene.json', list(man['zones']))
+
+# plants + props carry per-vertex light and are not Draco-compressed by Blender: meshopt-compress them (about 55 %
+# smaller). Skipped if a file is already compressed or Node is missing; the viewer decodes either form.
+import subprocess
+for f in sorted((WEB / 'zones').glob('*_plants.glb')):
+    if b'EXT_meshopt_compression' in f.read_bytes()[:4096]: continue
+    r = subprocess.run(f'npx -y @gltf-transform/cli@4.1.1 meshopt "{f}" "{f}" --level medium', shell=True, capture_output=True, text=True)
+    print('meshopt', f.name, 'ok' if r.returncode == 0 else 'FAILED ' + r.stderr[-300:])

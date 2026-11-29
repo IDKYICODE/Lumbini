@@ -50,7 +50,10 @@
     const gl = r.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
     V.Q.gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
     const want = qs.get('q');
-    V.Q.hq = !!T.KTX2Loader && want !== 'low' && (want === 'high' || strongGPU(V.Q.gpu));
+    // phones open on the standard tier (fast first frame), then strong ones stream the high tier in behind it
+    V.Q.hq = !!T.KTX2Loader && want !== 'low' && (want === 'high' || (!mobile && strongGPU(V.Q.gpu)));
+    V.Q.upgrade = !V.Q.hq && !!T.KTX2Loader && want !== 'low' && mobile && (strongGPU(V.Q.gpu) || qs.has('up'));     // ?up: force it (testing)
+    if (V.Q.upgrade) V.k2 = new T.KTX2Loader().setTranscoderPath(TRANSCODER).setWorkerLimit(2).detectSupport(r);
     if (V.Q.hq) {
       V.Q.aniso = Math.min(16, r.capabilities.getMaxAnisotropy()); V.Q.probeSize = mobile ? 128 : 256;     // cube probes are half-float: keep phones lean
       V.k2 = new T.KTX2Loader().setTranscoderPath(TRANSCODER).setWorkerLimit(4).detectSupport(r);
@@ -174,7 +177,7 @@
       const nm = u.tex && V.hqNor && V.hqNor[u.tex.replace(/\.\w+$/, '')];
       if (nm) { m.userData.det = { tex: nm, s: parseFloat(qs.get('relief') || '.7') }; patchSurface(m); }
     }
-    m.name = src.name; m.userData.k = k;
+    m.name = src.name; m.userData.k = k; if (u.tex) m.userData.texName = u.tex.replace(/\.\w+$/, '');
     return m;
   }
 
@@ -186,15 +189,19 @@
       vertexColors: true, alphaTest: u.k === 'cut' ? .5 : 0, side: T.DoubleSide });
     m.color.multiplyScalar(V.exposure || 1);
     if (outdoor) patchSway(m);
-    m.name = src.name; m.userData.k = 'plant';
+    m.name = src.name; m.userData.k = 'plant'; if (u.tex) m.userData.texName = u.tex.replace(/\.\w+$/, '');
     return m;
   }
   function takePlants(scene, zn, root) {
     const outdoor = zn === 'ext' || zn === 'site', cache = new Map();
     scene.traverse((o) => {
       if (!o.isMesh) return;
-      const g = o.geometry, day = g.getAttribute('_lday'), night = g.getAttribute('_lnight');
-      if (!day) return;
+      const g = o.geometry, d0 = g.getAttribute('_lday'), n0 = g.getAttribute('_lnight');
+      if (!d0) return;
+      // compressed files may store these quantized or interleaved: read them back as plain floats
+      const f32 = (a) => { const out = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k); return out; };
+      const day = { array: f32(d0), itemSize: d0.itemSize }, night = n0 ? { array: f32(n0) } : null;
+      g.deleteAttribute('_lday'); if (n0) g.deleteAttribute('_lnight');
       g.setAttribute('color', new T.BufferAttribute(day.array.slice(), day.itemSize));
       if (!cache.has(o.material.name)) cache.set(o.material.name, plantMaterial(o.material, outdoor));
       o.material = cache.get(o.material.name);
@@ -233,6 +240,8 @@
     const root = new T.Group(); root.name = 'villa';
     const loader = new T.GLTFLoader();
     if (T.DRACOLoader) { const d = new T.DRACOLoader(); d.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/'); loader.setDRACOLoader(d); }
+    const { MeshoptDecoder } = await import('https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/libs/meshopt_decoder.module.js');
+    loader.setMeshoptDecoder(MeshoptDecoder);       // plants + props are meshopt-compressed (tools/post.py)
     const names = Object.keys(scene.zones); let done = 0;
     V.zones = {};
     await Promise.all(names.map(async (zn) => {
@@ -374,6 +383,59 @@
     sceneEl.emit('mood', { mood });
   };
 
+  /* phones: stream the high tier in after the first frame. Lightmaps of the floor you stand on first, then its
+     textures, then the rest; each swaps in as it arrives. Stops if the GPU runs out of memory. */
+  async function upgradeHQ(sceneEl) {
+    const meta = await fetch('assets/hq/hq.json').then((x) => x.json()); V.hqMeta = meta;
+    const mats = new Set(); sceneEl.object3D.traverse((o) => o.isMesh && [].concat(o.material).forEach((m) => m && mats.add(m)));
+    const byTex = new Map(); mats.forEach((m) => { const n = m.userData.texName; if (n) { if (!byTex.has(n)) byTex.set(n, []); byTex.get(n).push(m); } });
+    const here = V.nav ? ['ext', 'gf', 'ff', 'sf'][V.nav.levelOf(V.nav.z)] || 'gf' : 'gf';
+    const zoneOf = (m) => m.userData.zone || '';
+    const jobs = [];
+    Object.values(V.zones).sort((a, b) => (b.name === here) - (a.name === here)).forEach((z) => {
+      const name = z.src.light.split('/').pop().replace('.jpg', '');
+      if (meta.lights.includes(name)) jobs.push({ pri: z.name === here ? 0 : 2, run: async () => {
+        const t = await V.k2.loadAsync('assets/hq/light/' + name + '.ktx2'); t.channel = 1; t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
+        const old = z.lights.day; z.lights.day = t; z.light = t;
+        if (V.mood === 'day') V.lightMats.forEach((m) => { if (m.userData.zone === z.name) m.lightMap = t; });
+        if (old && old !== t) setTimeout(() => old.dispose(), 2000);
+      } });
+    });
+    byTex.forEach((list, n) => {
+      if (!meta.tex.includes(n)) return;
+      const pri = list.some((m) => zoneOf(m) === here) ? 1 : 3;
+      jobs.push({ pri, run: async () => {
+        const t = await V.k2.loadAsync('assets/hq/tex/' + n + '.ktx2'); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = V.Q.aniso = Math.min(8, sceneEl.renderer.capabilities.getMaxAnisotropy());
+        let nm = null;
+        if (meta.relief.includes(n)) { nm = await V.k2.loadAsync('assets/hq/tex/' + n + '_n.ktx2'); nm.wrapS = nm.wrapT = T.RepeatWrapping; nm.colorSpace = T.NoColorSpace; }
+        const olds = new Set();
+        list.forEach((m) => {
+          if (m.map && m.map !== t) olds.add(m.map); m.map = t;
+          if (nm && m.lightMap && !m.userData.det) { m.userData.det = { tex: nm, s: parseFloat(qs.get('relief') || '.7') }; patchSurface(m); }
+          m.needsUpdate = true;
+        });
+        setTimeout(() => olds.forEach((o) => o.dispose()), 2000);
+      } });
+    });
+    jobs.sort((a, b) => a.pri - b.pri);
+    const total = jobs.length; let done = 0, stop = false;
+    const note = document.getElementById('hqmsg');
+    const show = () => { if (note) { note.textContent = 'Sharpening detail ' + Math.round(100 * done / total) + '%'; note.classList.toggle('on', done < total); } };
+    show();
+    const worker = async () => {
+      while (jobs.length && !stop) {
+        const j = jobs.shift();
+        try { await j.run(); } catch (e) { console.warn('[villa] hq upgrade item failed', e); }
+        done++; show();
+        const gl = sceneEl.renderer.getContext(); let e; while ((e = gl.getError()) !== gl.NO_ERROR) if (e === gl.OUT_OF_MEMORY) stop = true;
+      }
+    };
+    await Promise.all([worker(), worker()]);
+    V.Q.hq = !stop; if (note) note.classList.remove('on');
+    if (V.probes) recapture(sceneEl.renderer, sceneEl.object3D);
+    console.log('[villa] high tier streamed in:', done, 'of', total, stop ? '(stopped: gpu memory)' : '');
+  }
+
   AFRAME.registerComponent('villa', {
     init() {
       const el = this.el, sceneEl = el.sceneEl, t0 = performance.now();
@@ -393,6 +455,7 @@
             if (qs.get('why')) console.warn('[villa] standard quality after', qs.get('why'));
             progress('Welcome', 1);
             sceneEl.emit('villa-ready');
+            if (V.Q.upgrade) setTimeout(() => upgradeHQ(sceneEl).catch((e) => console.warn('[villa] hq upgrade failed', e)), 1500);     // nav is set up by now
             if (qs.get('mood') === 'night') V.setMood('night', sceneEl);
           }, 30);
         };

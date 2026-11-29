@@ -17,3 +17,6 @@ services:
     startCommand: node server.js
     plan: free
     healthCheckPath: /
+    envVars:
+      - key: GEMINI_API_KEY     # set the value in the Render dashboard only; never commit it
+        sync: false

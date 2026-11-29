@@ -4,3 +4,5 @@ refs/video/
 refs/frames/
 __pycache__/
 node_modules/
+relay/.env
+.env

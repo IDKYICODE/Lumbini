@@ -94,28 +94,45 @@ def normal_from(img, strength, blur):
     return Image.fromarray(((n * .5 + .5) * 255 + .5).astype(np.uint8))
 
 
+HUGE = {'marble_01', 'laminate_floor_02', 'hinoki_planks', 'slab_tiles', 'oak_wood_planks'}     # floors and big stone: 4K
+
+
+def scan_normal(web, src):
+    """The photoscan's own normal map (Poly Haven nor_gl), if this texture is one; neutralised '<name>_g' scans map back."""
+    name = web.rsplit('.', 1)[0]; base = name[:-2] if name.endswith('_g') else name
+    for p in (Path(src).parent / 'normal.jpg', ROOT / 'assets_src' / 'tex' / base / 'normal.jpg'):
+        if p.exists(): return p
+
+
 texs, normals = [], []
 for web, src in layout['images'].items():
     name = web.rsplit('.', 1)[0]
+    scan = scan_normal(web, src)
     dst = HQ / 'tex' / f'{name}.ktx2'
     texs.append(web)
-    if web in RELIEF: normals.append(web)
-    if not stale(dst, src) and (web not in RELIEF or not stale(HQ / 'tex' / f'{name}_n.ktx2', src)): continue
+    relief = web in RELIEF or scan is not None
+    if relief: normals.append(web)
+    if not stale(dst, src) and (not relief or not stale(HQ / 'tex' / f'{name}_n.ktx2', src)): continue
     im = Image.open(src); alpha = im.mode in ('RGBA', 'LA', 'P') and web.endswith('.png')
     im = im.convert('RGBA' if alpha else 'RGB')
     lim = BIG if ('_' not in web or web.endswith(('veneer.jpg', 'tile.jpg', 'tiles.jpg', 'wall.jpg', 'pavers.jpg', 'concrete.jpg', 'leather.jpg', 'planks.jpg', 'deck.jpg', '_01.jpg'))) else SMALL
+    if scan: lim = 4096 if name in HUGE else BIG
     im.thumbnail((lim, lim), Image.LANCZOS)
     w, h = (1 << (im.width - 1).bit_length(), 1 << (im.height - 1).bit_length())      # power of two: mipmaps + wrap everywhere
     w, h = min(w, lim), min(h, lim)
     if (w, h) != im.size: im = im.resize((w, h), Image.LANCZOS)
     png = TMP / f'{name}.png'; im.save(png)
     toktx(dst, png)
-    if web in RELIEF:
-        nimg = normal_from(im, *RELIEF[web])
-        if max(nimg.size) > 1024: nimg = nimg.resize((min(1024, nimg.width), min(1024, nimg.height)), Image.LANCZOS)
+    if relief:
+        if scan:      # measured normals; OpenGL green points up the image, the viewer's relief wants it down: flip G
+            a = np.asarray(Image.open(scan).convert('RGB')).copy(); a[..., 1] = 255 - a[..., 1]
+            nimg = Image.fromarray(a).resize((min(2048, w), min(2048, h)), Image.LANCZOS)
+        else:
+            nimg = normal_from(im, *RELIEF[web])
+            if max(nimg.size) > 1024: nimg = nimg.resize((min(1024, nimg.width), min(1024, nimg.height)), Image.LANCZOS)
         npng = TMP / f'{name}_n.png'; nimg.save(npng)
         toktx(HQ / 'tex' / f'{name}_n.ktx2', npng, srgb=False, rdo=0)
-    print('tex', web, im.size, round(dst.stat().st_size / 1e6, 2), 'MB', '+ relief' if web in RELIEF else '')
+    print('tex', web, im.size, round(dst.stat().st_size / 1e6, 2), 'MB', '+ scanned relief' if scan else '+ relief' if relief else '')
 
 json.dump({'lights': lights, 'tex': [t.rsplit('.', 1)[0] for t in texs], 'relief': [t.rsplit('.', 1)[0] for t in normals]},
           open(HQ / 'hq.json', 'w'), indent=1)

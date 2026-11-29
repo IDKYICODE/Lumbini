@@ -5,4 +5,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Cache-Control', 'no-cache'); super().end_headers()
 host = '0.0.0.0' if '--lan' in sys.argv else '127.0.0.1'
-print(f'serving web/ on http://{host}:8090'); http.server.ThreadingHTTPServer((host, 8090), H).serve_forever()
+class S(http.server.ThreadingHTTPServer):
+    request_queue_size = 256    # the default 5 drops connections when the viewer fetches many files at once
+    daemon_threads = True
+print(f'serving web/ on http://{host}:8090'); S((host, 8090), H).serve_forever()

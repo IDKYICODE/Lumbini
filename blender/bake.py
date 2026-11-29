@@ -191,7 +191,7 @@ def bake_plants(zone):
         name = '_L' + mood.upper()
         a = me.color_attributes.get(name) or me.color_attributes.new(name, 'FLOAT_COLOR', 'POINT')
         me.color_attributes.active_color = a
-        sc.cycles.samples = 32 if QUICK else max(256, SPP * 2)
+        sc.cycles.samples = 32 if QUICK else 160 if len(me.vertices) > 250000 else max(256, SPP * 2)     # big tree meshes: vertices are dense, fewer samples suffice
         b = sc.render.bake; b.use_pass_direct, b.use_pass_indirect, b.use_pass_color = True, True, False; b.target = 'VERTEX_COLORS'
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
         bpy.ops.object.bake(type='DIFFUSE')

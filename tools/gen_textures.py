@@ -303,7 +303,17 @@ def stars():
     save(a + .04, 'stars.jpg', 92)
 
 
+def neutral(name, level=.8, contrast=1.):
+    """A photoscanned fabric/leather made colour-neutral: greyscale, mean lifted to `level`, the real weave kept,
+    so the material tint sets the colour exactly. -> assets_src/gen/<name>_g.jpg (full 4K)."""
+    im = np.asarray(Image.open(SRC / name / 'diffuse.jpg').convert('RGB'), np.float32) / 255
+    g = im @ np.array([.2126, .7152, .0722], np.float32)
+    g = level + (g - g.mean()) * contrast * level / max(g.mean(), .05)
+    save(np.stack([g] * 3, -1), f'{name}_g.jpg', 92)
+
+
 JOBS = {
+    'neutral': lambda: [neutral(n, *a) for n, *a in (('knitted_fleece', .82, 1.), ('rough_linen', .8, 1.3), ('velour_velvet', .62, 1.4), ('poly_wool_herringbone', .78, 1.2), ('marble_01', .9, 1.6))],
     'jaali': jaali, 'fluted': fluted, 'stars': stars,
     'marble': marble, 'planks': planks, 'lawn': lawn, 'boucle': boucle, 'weave': weave, 'velvet': velvet,
     'carpet': carpet_theatre, 'mural': mural, 'screen': screen,

@@ -178,13 +178,25 @@
       this.acts = [];
       const lift = V.layout.lift;
       if (lift) {
+        // call panel fixed flat on the wall beside the lift doors (a billboard turned edge-on and cut into the wall
+        // when seen from the side); the wall faces +x when lift.out > 0
+        const sgn = Math.sign(lift.out || 1), ry = sgn * Math.PI / 2;
+        const plateMat = new T.MeshBasicMaterial({ color: 0x2b2c2e, toneMapped: false });
+        const face = (lv) => (lift.faces ? lift.faces[lift.levels.indexOf(lv)] : lift.x - sgn * .05);     // the wall surface on that floor
+        lift.levels.forEach((lv) => {
+          const nb = lift.levels.length - 1;
+          const plate = new T.Mesh(new T.PlaneGeometry(.27, .14 + nb * .25), plateMat);
+          plate.position.copy(V.B(face(lv) + sgn * .004, lift.y + lift.badgeDy, this.LZ[lv] + 1.75 - (nb - 1) * .125)); plate.rotation.y = ry;
+          plate.userData.noProbe = true; this.markers.add(plate);
+        });
         lift.levels.forEach((lv) => lift.levels.forEach((to, k) => {
           if (to === lv) return;
-          const sp = new T.Sprite(new T.SpriteMaterial({ map: liftIcon(lift.labels[k]), transparent: true, depthWrite: false, toneMapped: false }));
+          const sp = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: liftIcon(lift.labels[k]), transparent: true, depthWrite: false, toneMapped: false }));
+          sp.rotation.y = ry;
           const n = lift.levels.indexOf(to) - (lift.levels.indexOf(to) > lift.levels.indexOf(lv) ? 1 : 0);
-          sp.position.copy(V.B(lift.x + .12, lift.y + lift.badgeDy, this.LZ[lv] + 1.75 - n * .3)); sp.scale.setScalar(.24);
+          sp.position.copy(V.B(face(lv) + sgn * .009, lift.y + lift.badgeDy, this.LZ[lv] + 1.75 - n * .25)); sp.scale.setScalar(.2);
           sp.userData = { t: 'act', i: this.acts.length }; this.markers.add(sp); this.hits.push(sp);
-          this.acts.push({ kind: 'lift', lv, to, sp, label: 'Lift to ' + (V.layout.levels[to] || {}).name, size: .24 });
+          this.acts.push({ kind: 'lift', lv, to, sp, label: 'Lift to ' + (V.layout.levels[to] || {}).name, size: .2 });
         }));
       }
       const chair = seatIcon();
@@ -200,7 +212,7 @@
       this.hover.scale.set(.8, .25, 1); this.hover.renderOrder = 997; this.hover.visible = false; this.markers.add(this.hover);
       sceneEl.object3D.add(this.markers);
       this._ray.camera = this.cam.getObject3D('camera');
-      this.setupHUD(); this.setupTouch(sceneEl);
+      this.setupHUD(); this.setupTouch(sceneEl); this.buildLiftDoors();
       if (V.Q.debug) { this.dbg = document.createElement('pre'); this.dbg.id = 'dbg'; document.body.appendChild(this.dbg); }
       const qs = new URLSearchParams(location.search), want = qs.get('spot');
       const startI = Math.max(0, want ? V.layout.spots.findIndex((s) => s.name.toLowerCase() === want.toLowerCase()) : V.layout.spots.findIndex((s) => s.start));
@@ -229,7 +241,7 @@
       });
       const hint = document.getElementById('hint');
       if (hint && this.touchUI) hint.textContent = 'Tap VR, put the phone in the headset · remote stick to walk · button to go where you look · hold button 3 and say “go to the pool”';
-      else if (hint && V.voice && V.voice.supported) hint.textContent += ' · hold V and say “go to the kitchen”';
+      else if (hint && V.voice && V.voice.supported) hint.textContent += V.agent && V.agent.ok ? ' · press V or tap “Ask the guide” to talk' : ' · hold V and say “go to the kitchen”';
       const mic = document.getElementById('mic');
       if (mic && V.voice && V.voice.supported) {
         mic.onclick = (e) => { e.stopPropagation(); document.body.classList.contains('listening') ? V.voice.stop() : V.voice.start(); };
@@ -260,7 +272,7 @@
     activate(ud) {
       if (ud.t === 'spot') return this.go(ud.i);
       const a = this.acts[ud.i];
-      if (a.kind === 'lift' && !this.pending) { this.pending = { t: 'lift', to: a.to }; this.fadeDir = 1; }
+      if (a.kind === 'lift') this.startLift(a.to);
       if (a.kind === 'seat' && !this.pending) { this.pending = { t: 'sit', s: a.s }; this.fadeDir = 1; }
     },
     go(i) { if (!this.pending && V.layout.spots[i]) { this.pending = { t: 'spot', i }; this.fadeDir = 1; } },
@@ -284,6 +296,153 @@
       this.announce(this.nearestSpotName(), (V.layout.levels[this.levelOf(this.z)] || {}).name);
     },
     step(d) { const n = V.layout.spots.length; this.go(((this.spotIdx + d) % n + n) % n); },
+
+
+    /* ---------------- the lift ride: doors open, step in, doors close, arrive, doors open, step out ----------------
+       The two door leaves on each floor are the only moving parts (the car is baked behind the wall). No downloads:
+       the brushed-steel texture is drawn on a canvas and the ding is two Web Audio tones. In VR the glides are skipped. */
+    buildLiftDoors() {
+      const L = V.layout.lift; if (!L || !L.door) return;
+      const [y0, y1, h] = L.door, sgn = Math.sign(L.out || 1), w = (y1 - y0) / 2 - .002;    // two leaves, a 4 mm seam between them
+      // door designs (?liftstyle=1..5 picks one; 0 = the classic panel). Each draws ONE leaf; leaf A is mirrored so motifs meet at the seam.
+      let style = +(new URLSearchParams(location.search).get('liftstyle') || L.doorStyle || 0);
+      const drawLeaf = (x, mirror) => {
+        const W = 256, H = 1024;
+        const brushed = (base, n, a) => { x.fillStyle = base; x.fillRect(0, 0, W, H); for (let i = 0; i < W; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '30,28,24'},${(Math.random() * a).toFixed(3)})`; x.fillRect(i, 0, 1, H); } };
+        const bevel = (dark, light) => { x.strokeStyle = dark; x.lineWidth = 10; x.strokeRect(5, 5, W - 10, H - 10); x.strokeStyle = light; x.lineWidth = 3; x.strokeRect(13, 13, W - 26, H - 26); };
+        const inset = (x0, y0, x1, y1, d = 'rgba(25,22,18,.6)', l = 'rgba(255,255,255,.45)') => {
+          x.lineWidth = 4; x.strokeStyle = d; x.beginPath(); x.moveTo(x0, y1); x.lineTo(x0, y0); x.lineTo(x1, y0); x.stroke();
+          x.strokeStyle = l; x.beginPath(); x.moveTo(x1, y0); x.lineTo(x1, y1); x.lineTo(x0, y1); x.stroke();
+        };
+        if (style === 1) {                     // champagne bronze, linen etch, a horizontal band at hand height
+          brushed('#b99a6b', 0, .1);
+          for (let y = 0; y < H; y += 6) { x.fillStyle = 'rgba(255,240,210,.05)'; x.fillRect(0, y, W, 2); }
+          x.fillStyle = 'rgba(70,52,30,.55)'; x.fillRect(0, 470, W, 70); x.fillStyle = 'rgba(255,235,200,.35)'; x.fillRect(0, 470, W, 3); x.fillRect(0, 537, W, 3);
+          bevel('rgba(60,44,24,.85)', 'rgba(255,238,205,.4)');
+        } else if (style === 2) {              // hotel stainless: mirror polish with an etched diamond grid
+          const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#d9dde1'); g.addColorStop(.45, '#9ea3a8'); g.addColorStop(.55, '#c9cdd1'); g.addColorStop(1, '#8c9196');
+          x.fillStyle = g; x.fillRect(0, 0, W, H);
+          x.strokeStyle = 'rgba(255,255,255,.35)'; x.lineWidth = 1.5;
+          for (let k = -H; k < W + H; k += 64) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + H, H); x.stroke(); x.beginPath(); x.moveTo(k + H, 0); x.lineTo(k, H); x.stroke(); }
+          bevel('rgba(50,54,58,.8)', 'rgba(255,255,255,.5)');
+        } else if (style === 3) {              // steel frame with a walnut inlay panel above and below a steel rail
+          brushed('#b4b8bc', 0, .08);
+          const wood = (y0, y1) => {
+            x.fillStyle = '#5b3a24'; x.fillRect(34, y0, W - 68, y1 - y0);
+            for (let i = 0; i < 70; i++) { x.strokeStyle = `rgba(${Math.random() < .5 ? '120,80,50' : '35,20,10'},.35)`; x.lineWidth = 1 + Math.random() * 2; const xx = 34 + Math.random() * (W - 68); x.beginPath(); x.moveTo(xx, y0); x.bezierCurveTo(xx + 6, y0 + (y1 - y0) * .3, xx - 6, y0 + (y1 - y0) * .7, xx + 3, y1); x.stroke(); }
+            inset(34, y0, W - 34, y1);
+          };
+          wood(60, 470); wood(560, 964);
+          bevel('rgba(40,42,46,.85)', 'rgba(255,255,255,.4)');
+        } else if (style === 4) {              // art deco: bronze, a sunburst whose centre sits on the seam
+          brushed('#a8875a', 0, .08);
+          const cx = mirror ? W : 0, cy = 330;
+          for (let a = 0; a < 18; a++) {
+            const t = (a / 17) * Math.PI - Math.PI / 2; x.strokeStyle = a % 2 ? 'rgba(255,232,190,.45)' : 'rgba(60,42,20,.45)'; x.lineWidth = 4;
+            x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + (mirror ? -1 : 1) * Math.cos(t) * 700, cy + Math.sin(t) * 700); x.stroke();
+          }
+          x.fillStyle = 'rgba(60,42,20,.5)'; x.beginPath(); x.arc(cx, cy, 70, 0, 7); x.fill();
+          x.strokeStyle = 'rgba(255,232,190,.6)'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, 70, 0, 7); x.stroke();
+          for (let y = 640; y < H - 40; y += 40) { x.fillStyle = 'rgba(60,42,20,.4)'; x.fillRect(20, y, W - 40, 6); }
+          bevel('rgba(55,38,18,.85)', 'rgba(255,235,195,.4)');
+        } else if (style === 5) {              // dark bronze with a slim vision strip of glass on the meeting edge
+          brushed('#3e3630', 0, .1);
+          const gx = mirror ? W - 50 : 18;
+          x.fillStyle = '#1b1d22'; x.fillRect(gx, 120, 32, H - 240); x.fillStyle = 'rgba(190,215,235,.35)'; x.fillRect(gx + 4, 124, 6, H - 248);
+          inset(gx, 120, gx + 32, H - 120, 'rgba(0,0,0,.7)', 'rgba(220,190,140,.5)');
+          bevel('rgba(15,12,10,.9)', 'rgba(220,190,140,.45)');
+        } else {                               // 0: classic brushed steel, recessed panel, mid rail
+          brushed('#b4b8bc', 0, .09);
+          bevel('rgba(40,42,46,.85)', 'rgba(255,255,255,.35)');
+          x.fillStyle = 'rgba(30,32,36,.10)'; x.fillRect(44, 92, 168, 840); inset(44, 92, 212, 932);
+          x.fillStyle = 'rgba(30,32,36,.35)'; x.fillRect(44, 500, 168, 4); x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(44, 506, 168, 2);
+        }
+      };
+      const leafTex = (mirror) => { const c = cnv(256, 1024); drawLeaf(c.getContext('2d'), mirror); return ctex(c); };
+      const tint = style === 0 || style === 3 ? 0x9da1a6 : 0xd0d0d0;
+      const matA = new T.MeshBasicMaterial({ map: leafTex(true), color: tint }), matB = new T.MeshBasicMaterial({ map: leafTex(false), color: tint });
+      const seamMat = new T.MeshBasicMaterial({ color: 0x18191b });
+      this.restyleDoors = (n) => {     // switch the door design live (used to compare designs)
+        style = n; const t = n === 0 || n === 3 ? 0x9da1a6 : 0xd0d0d0;
+        [[matA, true], [matB, false]].forEach(([m, mir]) => { m.map && m.map.dispose(); m.map = leafTex(mir); m.color.set(t); m.needsUpdate = true; });
+      };
+      if (L.wallY) {          // an open leaf slides into the wall; past the wall's ends it is clipped, so it never pokes into the next room
+        this.el.sceneEl.renderer.localClippingEnabled = true;
+        const planes = [new T.Plane(new T.Vector3(0, 0, -1), -L.wallY[0]), new T.Plane(new T.Vector3(0, 0, 1), L.wallY[1])];
+        matA.clippingPlanes = planes; matB.clippingPlanes = planes;
+      }
+      this.liftDoors = {};
+      L.levels.forEach((lv, i) => {
+        const face = L.faces ? L.faces[i] : L.x - sgn * .05, xd = face - sgn * .03;      // in the opening, just behind the frame
+        const mk = (yc, seamAt, mt) => {
+          const m = new T.Mesh(new T.BoxGeometry(.025, h, w), mt); m.position.copy(V.B(xd, yc, this.LZ[lv] + h / 2)); m.userData.noProbe = true;
+          if (seamAt) { const sm = new T.Mesh(new T.BoxGeometry(.027, h, .008), seamMat); sm.position.z = seamAt; m.add(sm); }   // rubber seam on the meeting edge
+          this.el.sceneEl.object3D.add(m); return m;
+        };
+        this.liftDoors[lv] = { a: mk(y0 + w / 2, -w / 2, matA), b: mk(y1 - w / 2, 0, matB), y0, y1, w };
+      });
+    },
+    setDoors(lv, k) {     // k: 0 closed .. 1 open; each leaf slides sideways into the wall beside the opening
+      const d = this.liftDoors && this.liftDoors[lv]; if (!d) return;
+      const s = k * (d.w - .02);
+      d.a.position.z = -(d.y0 + d.w / 2 - s); d.b.position.z = -(d.y1 - d.w / 2 + s);
+    },
+    ding() {
+      try {
+        const A = this._ac || (this._ac = new (window.AudioContext || window.webkitAudioContext)()), t = A.currentTime;
+        [[1318.5, 0], [987.8, .2]].forEach(([f, d]) => {
+          const o = A.createOscillator(), g = A.createGain(); o.type = 'sine'; o.frequency.value = f;
+          g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.1, t + d + .01); g.gain.exponentialRampToValueAtTime(.0005, t + d + 1.1);
+          o.connect(g).connect(A.destination); o.start(t + d); o.stop(t + d + 1.2);
+        });
+      } catch (e) { /* no audio: the ride still works */ }
+    },
+    liftExit(to) {         // open floor just outside the doors on the arrival floor
+      const L = V.layout.lift, z = this.LZ[to];
+      let tx = L.x + L.out, ty = L.y;
+      if (this.standable(tx, ty, z) === null) {
+        search: for (let r = .1; r < 2; r += .1) for (let a = 0; a < 360; a += 15) {
+          const x = L.x + L.out + r * Math.cos(a * Math.PI / 180), y = L.y + r * Math.sin(a * Math.PI / 180);
+          if (Math.sign(x - L.x) === Math.sign(L.out) && this.standable(x, y, z) !== null) { tx = x; ty = y; break search; }
+        }
+      }
+      return [tx, ty];
+    },
+    startLift(to) {
+      const L = V.layout.lift;
+      if (!this.liftDoors) { if (!this.pending) { this.pending = { t: 'lift', to }; this.fadeDir = 1; } return; }   // older assets: plain fade
+      if (this.pending || this.liftSeq) return;
+      const from = this.levelOf(this.z), sgn = Math.sign(L.out || 1), at = (lv) => (L.faces ? L.faces[L.levels.indexOf(lv)] : L.x - sgn * .05) - sgn * (L.wallT || .12) - .7;
+      this.liftSeq = { ph: 'open1', t: 0, from, to, x0: this.px, y0: this.py, yaw0: this.el.object3D.rotation.y + this.camYaw(),
+                       inF: [at(from), L.y], inT: [at(to), L.y], out: this.liftExit(to), sgn };
+      this.ding();
+    },
+    liftTick(dt) {
+      const q = this.liftSeq; if (!q) return false;
+      const rig = this.el.object3D, vr = this.el.sceneEl.is('vr-mode'), ease = (u) => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+      const yawDoor = this.face(q.inF[0] + q.sgn, q.inF[1], q.inF[0], q.inF[1]);        // inside the car, facing the doors
+      const glide = (x0, y0, x1, y1, w0, w1, u) => {
+        this.px = x0 + (x1 - x0) * u; this.py = y0 + (y1 - y0) * u;
+        let d = w1 - w0; d = Math.atan2(Math.sin(d), Math.cos(d)); rig.rotation.y = w0 + d * u - this.camYaw();
+      };
+      q.t += dt; const D = { open1: .9, in: vr ? 0 : 1.3, close1: .9, open2: .9, out: vr ? 0 : 1.2, close2: .9 }, u = D[q.ph] ? Math.min(1, q.t / D[q.ph]) : 1;
+      const next = (ph) => { q.ph = ph; q.t = 0; };
+      switch (q.ph) {
+        case 'open1': this.setDoors(q.from, ease(u)); if (u >= 1) next('in'); break;
+        case 'in': glide(q.x0, q.y0, q.inF[0], q.inF[1], q.yaw0, yawDoor, ease(u)); if (u >= 1) next('close1'); break;
+        case 'close1': this.setDoors(q.from, 1 - ease(u)); if (u >= 1) {
+          next('ride');
+          this.pending = { t: 'fn', fn: () => { this.setDoors(q.to, 0); this.setPos(q.inT[0], q.inT[1], this.LZ[q.to], yawDoor); this.announce('Lift', (V.layout.levels[q.to] || {}).name); } };
+          this.fadeDir = 1;
+        } break;
+        case 'ride': if (!this.pending && this.fadeDir === 0) { next('open2'); this.ding(); } break;      // fade out, move, fade in
+        case 'open2': this.setDoors(q.to, ease(u)); if (u >= 1) next('out'); break;
+        case 'out': glide(q.inT[0], q.inT[1], q.out[0], q.out[1], yawDoor, yawDoor, ease(u)); if (u >= 1) { next('close2'); this.announce('Lift lobby', (V.layout.levels[q.to] || {}).name); } break;
+        case 'close2': this.setDoors(q.to, 1 - ease(u)); if (u >= 1) { this.liftSeq = null; this.lastLv = this.levelOf(this.z); } break;
+      }
+      this.z = this.LZ[this.levelOf(this.z)]; this.vel.set(0, 0);
+      return true;
+    },
 
     /* ---------------- moving the rig ---------------- */
     camYaw() { return this._e.setFromQuaternion(this.cam.object3D.quaternion, 'YXZ').y; },
@@ -364,7 +523,8 @@
       if (this._f.lengthSq() < 1e-4) this._f.set(-Math.sin(rig.rotation.y), 0, -Math.cos(rig.rotation.y));
       this._f.normalize();
       const fx = this._f.x, fy = -this._f.z, rx = fy, ry = -fx;           // forward and right in plan coords
-      const still = !!this.seated;
+      const lifting = this.liftTick(dt);                                   // the lift ride drives the rig itself
+      const still = !!this.seated || lifting;
       if (still && !this.pending && performance.now() - this.seatT > 700 && Math.hypot(inp.ix, inp.iz) > .6) this.stand();
       const tx = still ? 0 : (fx * inp.iz + rx * inp.ix) * SPEED, ty = still ? 0 : (fy * inp.iz + ry * inp.ix) * SPEED;
       const kk = 1 - Math.exp(-dt / .2);
@@ -408,7 +568,7 @@
             a.sp.visible = !this.seated && a.lv === lv && d > .5 && d < 5 && this.sight(this.px, this.py, s.x + s.fx * .6, s.y + s.fy * .6, this.z);
             return;
           }
-          const L = V.layout.lift; a.sp.visible = !this.seated && a.lv === lv && Math.hypot(this.px - L.x, this.py - L.y) < 5;
+          const L = V.layout.lift; a.sp.visible = !this.seated && !this.liftSeq && a.lv === lv && Math.hypot(this.px - L.x, this.py - L.y) < 5;
         });
       }
       // gaze picking
