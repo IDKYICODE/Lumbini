@@ -90,7 +90,7 @@ function handle(req, res, okOrigin) {
     if (m && req.method === 'GET') {
       const f = path.join(TEX, m[1]);
       if (!fs.existsSync(f)) return json(404, { error: 'no such texture' });
-      res.writeHead(200, { 'content-type': m[2] === 'png' ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' });
+      res.writeHead(200, { 'content-type': m[2] === 'png' ? 'image/png' : 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'access-control-allow-origin': '*' });
       return fs.createReadStream(f).pipe(res);
     }
     if (p === '/api/info') return json(200, { admin, lan: lan() });

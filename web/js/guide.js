@@ -11,6 +11,7 @@
   const T = AFRAME.THREE, V = (window.V = window.V || {});
   const local = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
   const RELAY = qs.get('relay') || (local ? `ws://${location.hostname}:8091` : 'wss://vana-villa-relay.onrender.com');
+  fetch(RELAY.replace(/^ws/, 'http')).catch(() => {});   // wake the relay early (Render free sleeps, ~50 s to start)
   let code = (qs.get(role) || '').replace(/\D/g, '').slice(0, 6);
   if (role === 'client' && !code) code = String(1000 + Math.floor(Math.random() * 9000));
   let ws = null, peer = false, theirEyes = true, headQ = null, lastSend = 0, lastJump = null;
