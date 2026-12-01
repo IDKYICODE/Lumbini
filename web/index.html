@@ -12,6 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/aframe@1.7.0/dist/aframe.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/webxr-polyfill@2.0.3/build/webxr-polyfill.min.js"></script>
   <script>new WebXRPolyfill();</script>
+  <script>if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});</script>  <!-- keeps the villa files on the device -->
   <script src="js/villa.js"></script>
   <script src="js/nav.js"></script>
   <script src="js/voice.js"></script>
