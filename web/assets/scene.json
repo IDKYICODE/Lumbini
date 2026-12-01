@@ -52,8 +52,8 @@
    ],
    "plants": "zones/sf_plants.glb",
    "lmax": {
-    "day": 7.9374,
-    "night": 7.9504
+    "day": 7.9611,
+    "night": 7.9743
    }
   },
   "site": {

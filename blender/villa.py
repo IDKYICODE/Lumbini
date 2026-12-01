@@ -919,7 +919,7 @@ def first_floor():
 def second_floor():
     z = SF; H = ROOF - SLAB; zc = z + CH
     with zone('sf'):
-        Wh(543, L, 607, z, H, ops=[dict(a=524, b=600, h=2.2, kind='open', face=-1, lv=LV_SF)])
+        Wh(543, L, 607, z, H, ops=[dict(a=540, b=600, h=2.2, kind='open', face=-1, lv=LV_SF)])
         Wv(278, TOP, 543, z, H, ops=[dict(a=308, b=386, h=2.2, kind='gap', lv=LV_SF)])
         Wh(392, L, 278, z, H, ops=[dict(a=140, b=214, h=2.2, kind='gap', lv=LV_SF)])
         Wh(SB2, L, SW1 + 8, z, H)
