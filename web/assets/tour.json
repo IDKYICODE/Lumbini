@@ -1,0 +1,24 @@
+{
+  "_note": "Auto tour (js/tour.js): the stops in order. 'spot' is a viewpoint name from layout.json, 'say' is spoken in that room. Facts come from agent/villa_facts.md; edit freely.",
+  "stops": [
+    { "spot": "Arrival", "say": "Welcome to Vana. This is a G plus 2 villa on a 350 square yard, east facing plot, with about 4,478 square feet built up. I will take you through every room. To ask a question, tap Ask the guide, or press button 3 on the remote. The tour waits while you ask." },
+    { "spot": "Entrance", "say": "The entrance. The drawing room is beside the front door. A floating staircase and a private lift connect all three floors." },
+    { "spot": "Drawing room", "say": "The drawing room. An L shaped sofa and loveseat, a marble coffee table, an armchair and a crystal chandelier, with large windows to the front garden." },
+    { "spot": "Living", "say": "The living area. An L shaped sofa, mid-century lounge chairs, and a walnut TV wall with lit glass display shelves." },
+    { "spot": "Dining", "say": "The dining area. A walnut six seater table under a brass linear pendant, and a backlit crockery unit with glass shelves. Floor to ceiling sliding glass doors open to the deck." },
+    { "spot": "Kitchen", "say": "The kitchen. Walnut base cabinets with a quartz worktop, an induction hob, a built-in oven and microwave, a French door fridge and a pantry, and a breakfast peninsula with bar stools. The store and utility area is beside it." },
+    { "spot": "Deck", "say": "The wooden deck off the living room, with the lawn, stone planters and garden lights." },
+    { "spot": "Guest bedroom", "say": "The guest bedroom on the ground floor. A queen bed with a leather headboard between fluted wood panels, a wardrobe, an armchair, and an attached bathroom with a walk-in rain shower." },
+    { "spot": "Staircase", "say": "The floating staircase, with teak treads and glass balustrades. The pebble garden under it is lit from below. Next, the first floor." },
+    { "spot": "Family lounge", "say": "The family lounge on the first floor. A camel velvet L sofa, a wall mounted TV over a walnut console, an arc floor lamp and a painted mural wall." },
+    { "spot": "Pooja room", "say": "The pooja room. A marble back wall with a lit brass arch niche, a walnut cabinet, brass diyas and bells." },
+    { "spot": "Master bedroom", "say": "The master bedroom, with oak plank floors. A king bed with a leather headboard, fluted wood panels with brass reveals, a vanity desk, a sofa by the balcony door, a walk-in closet and an attached bathroom." },
+    { "spot": "Master balcony", "say": "The master balcony, off the bedroom, with outdoor seating and plants." },
+    { "spot": "Bedroom 2", "say": "Bedroom 2, at the front. A queen bed against a walnut panel, a full wall wardrobe, a reading chair by the window, and its own balcony with a swing." },
+    { "spot": "Upper lobby", "say": "The second floor. The upper lobby opens onto the roof terrace." },
+    { "spot": "Bedroom 3", "say": "Bedroom 3. A queen bed between fluted panels, a wardrobe and an attached bathroom." },
+    { "spot": "Home theatre", "say": "The home theatre. A large screen, six leather recliners on three tiers, acoustic fabric and fluted walls, and a star-light ceiling." },
+    { "spot": "Terrace", "say": "The roof terrace. A teak pergola with string lights over an outdoor lounge, an egg swing chair, planters and lanterns." },
+    { "spot": "Plunge pool", "say": "And the plunge pool, with underwater lights and two loungers. That is the whole house. Walk around freely, or ask the guide anything." }
+  ]
+}

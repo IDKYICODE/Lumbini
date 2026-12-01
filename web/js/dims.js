@@ -65,7 +65,7 @@
     // the main label on the floor ahead of the visitor, inside the room, facing them
     const cam = n.el.sceneEl.camera, f = new T.Vector3(0, 0, -1).applyQuaternion(cam.getWorldQuaternion(new T.Quaternion()));
     const fl = Math.hypot(f.x, f.z) || 1, fx = f.x / fl, fy = -f.z / fl;
-    const lx = Math.min(x1 - .9, Math.max(x0 + .9, n.px + fx * 1.5)), ly = Math.min(y1 - .9, Math.max(y0 + .9, n.py + fy * 1.5));
+    const lx = Math.min(x1 - .9, Math.max(x0 + .9, n.px + fx * 2.6)), ly = Math.min(y1 - .9, Math.max(y0 + .9, n.py + fy * 2.6));   // 2.6 m: on screen on a laptop too
     const approx = r.source !== 'brochure';
     const lm = mat({ map: textTex([[r.name.toUpperCase(), '600 54px Jost, Helvetica, sans-serif', GOLD, .27],
       [sizeText(r), '600 96px Jost, Helvetica, sans-serif', INK, .56],
