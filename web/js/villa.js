@@ -234,9 +234,19 @@
   }
 
   /* walkable heightfield computed from the geometry (blender/navgrid.py) */
-  async function loadGrid() {
-    const meta = await fetch('assets/nav.json').then((r) => r.json());
-    const res = await fetch('assets/nav.bin');
+  async function retry(label, fn, tries = 3) {
+    for (let i = 1; ; i++) {
+      try { return await fn(); } catch (e) {
+        if (i >= tries) { const err = new Error((e && e.message || 'failed') + ' (' + label + ')'); err.cause = e; throw err; }
+        console.warn('[villa] retry', i, label, e && e.message); await new Promise((ok) => setTimeout(ok, 700 * i));
+      }
+    }
+  }
+  const getJSON = (url) => retry(url, async () => { const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  async function loadGrid() { return retry('assets/nav.bin', loadGridOnce); }
+  async function loadGridOnce() {
+    const meta = await getJSON('assets/nav.json');
+    const res = await fetch('assets/nav.bin', { cache: 'no-cache' }); if (!res.ok) throw new Error('HTTP ' + res.status);
     const buf = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     const n = meta.nx * meta.ny;
     return { ...meta, n, H: new Uint16Array(buf, 0, n * meta.k), SEE: new Uint8Array(buf, n * meta.k * 2, n) };
@@ -247,7 +257,12 @@
   const lmaxOf = (z, mood) => (typeof z.lmax === 'object' ? z.lmax[mood] || z.lmax.day : z.lmax) || 1;
   async function loadLight(z, mood) {
     const sfx = mood === 'day' ? '' : '_' + mood, name = z.light.split('/').pop().replace('.jpg', '') + sfx;
-    const t = V.Q.hq && V.hqMeta && V.hqMeta.lights.includes(name) ? await V.k2.loadAsync('assets/hq/light/' + name + '.ktx2') : await loadTex(lightPath(z, mood), true);
+    let t = null;
+    if (V.Q.hq && V.hqMeta && V.hqMeta.lights.includes(name)) {
+      try { t = await retry('hq/light/' + name, () => V.k2.loadAsync('assets/hq/light/' + name + '.ktx2'), 2); }
+      catch (e) { console.warn('[villa] high-quality light failed, using the standard one:', e.message); }
+    }
+    if (!t) t = await retry(lightPath(z, mood), () => loadTex(lightPath(z, mood), true));
     t.channel = 1; t.wrapS = t.wrapT = T.ClampToEdgeWrapping; if (!t.isCompressedTexture) t.generateMipmaps = true;
     return t;
   }
@@ -256,7 +271,7 @@
     progress('Reading the plan', .03);
     await pickTier(el.sceneEl);
     const hqReady = V.Q.hq ? preloadHQ().catch((e) => { console.warn('[villa] hq textures failed, using standard', e); V.Q.hq = false; V.hqTex = V.hqNor = null; }) : null;
-    const [scene, layout, grid] = await Promise.all([fetch('assets/scene.json').then((r) => r.json()), fetch('assets/layout.json').then((r) => r.json()), loadGrid()]);
+    const [scene, layout, grid] = await Promise.all([getJSON('assets/scene.json'), getJSON('assets/layout.json'), loadGrid()]);
     await hqReady;
     V.layout = layout; V.scene = scene; V.grid = grid;
     const root = new T.Group(); root.name = 'villa';
@@ -268,8 +283,8 @@
     V.zones = {};
     await Promise.all(names.map(async (zn) => {
       const z = scene.zones[zn];
-      const [g, light, fx, pl] = await Promise.all([loader.loadAsync('assets/' + z.glb), loadLight(z, 'day'),
-        z.fx ? loader.loadAsync('assets/' + z.fx) : null, z.plants ? loader.loadAsync('assets/' + z.plants) : null]);
+      const glb = (f) => retry(f, () => loader.loadAsync('assets/' + f));
+      const [g, light, fx, pl] = await Promise.all([glb(z.glb), loadLight(z, 'day'), z.fx ? glb(z.fx) : null, z.plants ? glb(z.plants) : null]);
       const zone = { name: zn, light, lmax: lmaxOf(z, 'day'), meshes: [], lights: { day: light }, src: z };
       const mats = new Map();
       const take = (obj) => obj.traverse((o) => {
@@ -290,7 +305,7 @@
     }));
     if (layout.lamps && layout.lamps.length) root.add(V.glows = makeGlows(layout.lamps));
     // sky: tone-mapped HDRI on a big sphere; clouds drift slowly
-    const sky = new T.Mesh(new T.SphereGeometry(800, 48, 24), new T.MeshBasicMaterial({ map: await loadTex('assets/sky.jpg', true), side: T.BackSide, depthWrite: false, fog: false, toneMapped: false }));
+    const sky = new T.Mesh(new T.SphereGeometry(800, 48, 24), new T.MeshBasicMaterial({ map: await retry('assets/sky.jpg', () => loadTex('assets/sky.jpg', true)), side: T.BackSide, depthWrite: false, fog: false, toneMapped: false }));
     sky.material.map.flipY = true; sky.material.map.needsUpdate = true; sky.renderOrder = -10; sky.name = 'sky';
     root.add(sky); V.sky = sky;
     el.setObject3D('villa', root); V.root = root;
@@ -485,7 +500,7 @@
           }, 30);
         };
         sceneEl.renderer ? ready() : sceneEl.addEventListener('renderstart', ready, { once: true });
-      }).catch((e) => { console.error(e); progress('Could not load the villa: ' + e.message, 0); });
+      }).catch((e) => { console.error(e); progress('Could not load the villa: ' + e.message + '. Reload the page to try again.', 0); });
     },
     tick(t, dt) {
       V.U.time.value = t / 1000;
