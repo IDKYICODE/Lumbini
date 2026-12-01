@@ -167,7 +167,24 @@
   panel.innerHTML = `<header><div><h2>Style the ${ROOM.name.toLowerCase()}</h2><p>Pick a finish: it changes in place. Click a wall, the sofa or the floor to jump to its options.</p></div><button class="x" aria-label="Close">×</button></header>
     <div id="styleGroups"></div><footer><button class="reset">As designed</button><button class="copy">Copy link</button><button class="go">Go there</button></footer>`;
   const toastEl = document.createElement('div'); toastEl.id = 'styleToast';
-  const mount = () => { document.body.append(btn, panel, toastEl); };
+  // sit just left of the guide's pill (its label changes width), or under the row when there is no room
+  function place() {
+    const mic = document.getElementById('mic'), mood = document.getElementById('mood');
+    const ref = [mic, mood].find((e) => e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().top < 60);      // fixed elements have no offsetParent
+    btn.style.top = ''; btn.style.right = '';
+    if (!ref) return;
+    const r = ref.getBoundingClientRect(), w = btn.offsetWidth || 90, right = innerWidth - r.left + 10;
+    if (r.left - w - 10 > 220) { btn.style.top = r.top + 'px'; btn.style.right = right + 'px'; }
+    else { btn.style.top = (r.bottom + 10) + 'px'; btn.style.right = (innerWidth - r.right) + 'px'; }
+  }
+  const mount = () => {
+    document.body.append(btn, panel, toastEl);
+    addEventListener('resize', place);
+    const ro = window.ResizeObserver && new ResizeObserver(place);
+    const watch = () => { const m = document.getElementById('mic'), d = document.getElementById('mood'); if (ro) [m, d].forEach((e) => e && ro.observe(e)); place(); };
+    new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['class'] });   // ready / voice / agent states show and resize the pills
+    watch();
+  };
   document.body ? mount() : document.addEventListener('DOMContentLoaded', mount);
   const toast = (t) => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => toastEl.classList.remove('on'), 1800); };
   const open = (on) => { document.body.classList.toggle('styling', on); if (on) render(); };
