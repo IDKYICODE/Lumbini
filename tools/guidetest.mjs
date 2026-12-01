@@ -42,6 +42,9 @@ check(await client.evaluate(() => V.mood) === 'night', 'evening reaches the clie
 // the client cannot move themselves
 const before = await st(); await client.keyboard.down('KeyW'); await client.waitForTimeout(800); await client.keyboard.up('KeyW');
 const after = await st(); check(Math.hypot(after.x - before.x, after.y - before.y) < .01, 'client keys do nothing', { before, after });
+// the guide restyles the living room -> the client's room changes too
+await guide.evaluate(() => V.style && V.style.apply('walls', 'sage')); await guide.waitForTimeout(800);
+check(await client.evaluate(() => V.style && V.style.state.walls) === 'sage', 'styling reaches the client');
 await client.screenshot({ path: out + 'guided_client.png' }); await guide.screenshot({ path: out + 'guided_guide.png' });
 console.log('guided checks bad', bad);
 await browser.close();

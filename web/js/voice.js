@@ -46,6 +46,8 @@
   function matchOne(raw) {
     const t = ' ' + norm(raw) + ' ', spots = (V.layout && V.layout.spots) || [];
     if (!t.trim()) return null;
+    const st = V.style && V.guided !== 'client' && V.style.parse(raw);       // styling first: "living room walls sage" is not a trip to the living room
+    if (st) return { kind: 'style', cmd: st, name: st.reset ? 'As designed' : st.label.replace(/ \(.*/, '') + ': ' + st.name };
     // rooms first ("master balcony" must not read as a floor or an action), longest alias wins
     let best = null, bl = 0;
     spots.forEach((s, i) => (ALIAS[s.name] || []).concat([s.name.toLowerCase()]).forEach((a) => {
@@ -70,6 +72,7 @@
   /* ---------------- acting on a command ---------------- */
   function run(m) {
     const n = V.nav; if (!n || !m) return;
+    if (m.kind === 'style') return V.style.run(m.cmd);
     if (m.kind === 'room') return n.go(m.i);
     if (m.kind === 'floor') {
       const lift = V.layout.lift;

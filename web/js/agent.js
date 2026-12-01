@@ -57,7 +57,11 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
           parameters: { type: 'OBJECT', properties: {} } },
         { name: 'set_lighting', description: 'Show the villa in daylight or in the evening with the lights on.',
           parameters: { type: 'OBJECT', properties: { mood: { type: 'STRING', enum: ['day', 'evening'] } }, required: ['mood'] } },
-      ],
+      ].concat(V.style ? [
+        { name: 'style_room', description: 'Change a finish in the ' + V.style.room.name.toLowerCase() + ' (only that room can be styled for now). Options per surface: ' +
+            V.style.catalogue().map((c) => c.surface + ' (' + c.label + '): ' + c.options.join(', ')).join('; ') + '. "As designed" puts a surface back; surface "all" with "As designed" resets the room.',
+          parameters: { type: 'OBJECT', properties: { surface: { type: 'STRING', enum: Object.keys(V.style.surfaces).concat(['all']) }, option: { type: 'STRING' } }, required: ['surface', 'option'] } },
+      ] : []),
     }];
   }
   // what each surface in the 3D scene is made of, in words (material names come from blender/kit.py and villa.py)
@@ -99,7 +103,8 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
       const vol = (x1 - x0) * (y1 - y0) * (z1 - z0); if (vol < best) { best = vol; item = nm; }
     }
     const kind = Math.abs(hit.face.normal.y) > .7 ? (hit.face.normal.y > 0 ? 'a floor or top surface' : 'a ceiling or underside') : 'a wall or vertical surface';
-    return { ok: true, object: item || 'part of the room', surface_material: say(mat && mat.name), surface_kind: kind, distance_m: +hit.distance.toFixed(1),
+    const styled = V.style && mat && V.style.describe(mat.name, hit.point);
+    return { ok: true, object: item || 'part of the room', surface_material: styled ? styled + ' (chosen finish)' : say(mat && mat.name), surface_kind: kind, distance_m: +hit.distance.toFixed(1),
              room: (document.getElementById('wroom') || {}).textContent || '' };
   }
 
@@ -141,6 +146,14 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
       if (n.levelOf(n.z) === lv) return { ok: true, note: 'already on that floor' };
       if (n.startLift) n.startLift(lv); else { n.pending = { t: 'lift', to: lv }; n.fadeDir = 1; }
       return { ok: true, riding_to: V.layout.levels[lv].name };
+    }
+    if (name === 'style_room' && V.style) {
+      const S = V.style.surfaces, want = String(args.option || '').toLowerCase().trim();
+      if (args.surface === 'all') { Object.keys(S).forEach((k) => V.style.apply(k, 'original')); return { ok: true, now: 'as designed' }; }
+      const s = S[args.surface]; if (!s) return { ok: false, error: 'that surface cannot be styled' };
+      const o = s.options.find((x) => x.name.toLowerCase() === want) || s.options.find((x) => x.name.toLowerCase().includes(want) || want.includes(x.name.toLowerCase()));
+      if (!o) return { ok: false, error: 'no such option', options: s.options.map((x) => x.name) };
+      V.style.apply(s.key, o.id); return { ok: true, surface: s.label, now: o.name };
     }
     if (name === 'set_lighting') {
       const want = args.mood === 'evening' ? 'night' : 'day';

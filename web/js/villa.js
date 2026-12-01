@@ -9,6 +9,7 @@
   const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || qs.get('q') === 'low';        // ?q=low|high also forces the tier
   V.Q = { full: qs.has('full'), mobile, debug: qs.has('debug'), probeSize: mobile ? 128 : 256, aniso: mobile ? 4 : 8, noProbes: qs.has('noprobes'), hq: false, gpu: '' };
   V.B = (x, y, z = 0) => new T.Vector3(x, z, -y);
+  V.patchSurface = (m) => patchSurface(m); V.tex = (p, srgb) => tex(p, srgb);
   V.U = { time: { value: 0 } };
   const progress = (m, f) => V.onProgress && V.onProgress(m, f);
 
@@ -88,17 +89,30 @@
   /* relief: the tangent frame comes from screen-space derivatives (no tangents in the mesh); the normal map tilts a
      fixed soft key light and darkens cavities, multiplying the baked light, and also bends the gloss reflections. */
   function patchSurface(mat) {
-    const d = mat.userData, det = d.det, gl = d.gl;
-    if (!det && !gl) return;
+    const d = mat.userData, det = d.det, gl = d.gl, sty = d.sty;
+    if (!det && !gl && !sty) return;
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, gl || { uGloss: { value: 0 }, uBoxMin: { value: new T.Vector3() }, uBoxMax: { value: new T.Vector3() }, uProbePos: { value: new T.Vector3() } }, { uTime: V.U.time });
       if (det) Object.assign(sh.uniforms, { uDet: { value: det.tex }, uRelief: { value: det.s } });
+      if (sty) Object.assign(sh.uniforms, sty.u);           // shared object: every clone follows one style change
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * normal);');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uGloss; uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbePos; uniform float uTime;' +
-          (det ? '\nuniform sampler2D uDet; uniform float uRelief;' : ''))
+          (det ? '\nuniform sampler2D uDet; uniform float uRelief;' : '') +
+          (sty ? '\nuniform vec3 uSMin; uniform vec3 uSMax; uniform float uSOn; uniform vec3 uSColor; uniform sampler2D uSMap; uniform float uSHasMap; uniform vec2 uSRep; uniform sampler2D uSNor; uniform float uSHasNor; uniform float uSGloss;' : ''))
+        .replace('#include <map_fragment>', `#include <map_fragment>
+  float inS = 0.0;
+#ifdef USE_STYLE
+  if (uSOn > 0.5 && all(greaterThan(vWP, uSMin)) && all(lessThan(vWP, uSMax))) {
+    inS = 1.0;
+    vec3 sc = uSColor;
+    if (uSHasMap > 0.5) sc *= texture2D(uSMap, vMapUv * uSRep).rgb;
+    else sc *= diffuseColor.rgb / max(diffuse, vec3(1e-3));        // re-tint: keep the surface's own texture (plaster, grain)
+    diffuseColor.rgb = sc;
+  }
+#endif`)
         .replace('#include <aomap_fragment>', `#include <aomap_fragment>
   vec3 Nd = normalize(vWN);
 #ifdef USE_DET
@@ -109,6 +123,9 @@
     vec3 Tt = dp2p * du1.x + dp1p * du2.x, Bt = dp2p * du1.y + dp1p * du2.y;
     float im = inversesqrt(max(max(dot(Tt, Tt), dot(Bt, Bt)), 1e-20));
     vec3 nt = texture2D(uDet, vMapUv).xyz * 2.0 - 1.0;
+  #ifdef USE_STYLE
+    if (inS > 0.5 && uSHasMap > 0.5) nt = uSHasNor > 0.5 ? texture2D(uSNor, vMapUv * uSRep).xyz * 2.0 - 1.0 : vec3(0.0, 0.0, 1.0);
+  #endif
     vec3 Np = normalize(Tt * im * nt.x + Bt * im * nt.y + Ng * max(nt.z, 0.2));
     float sh = 1.0 + dot(Np - Ng, normalize(vec3(0.35, 0.85, 0.4))) * uRelief * 1.6;
     sh *= mix(1.0, clamp(nt.z, 0.0, 1.0), 0.8 * uRelief);
@@ -129,12 +146,16 @@
   float tHit = min(min(tF.x, tF.y), tF.z);
   vec3 dirP = (vWP + Rr * tHit) - uProbePos;
   vec3 envC = textureCube(envMap, vec3(flipEnvMap * dirP.x, dirP.yz)).rgb;
-  float fr = uGloss * (0.04 + 0.96 * pow(1.0 - clamp(dot(-Vd, Nn), 0.0, 1.0), 5.0));
+  float g0 = uGloss;
+  #ifdef USE_STYLE
+    g0 = mix(uGloss, uSGloss, inS);
+  #endif
+  float fr = g0 * (0.04 + 0.96 * pow(1.0 - clamp(dot(-Vd, Nn), 0.0, 1.0), 5.0));
   outgoingLight += envC * fr;
 #endif`);
     };
-    mat.customProgramCacheKey = () => 'surf' + (gl ? 'g' : '') + (d.water ? 'w' : '') + (det ? 'd' : '');
-    mat.defines = Object.assign({}, d.water ? { IS_WATER: '' } : {}, det ? { USE_DET: '' } : {});
+    mat.customProgramCacheKey = () => 'surf' + (gl ? 'g' : '') + (d.water ? 'w' : '') + (det ? 'd' : '') + (sty ? 's' : '');
+    mat.defines = Object.assign({}, d.water ? { IS_WATER: '' } : {}, det ? { USE_DET: '' } : {}, sty ? { USE_STYLE: '' } : {});
     mat.needsUpdate = true;
   }
   // wind in the leaves (garden trees are world-space cards; sway grows with height)
@@ -178,6 +199,7 @@
       if (nm) { m.userData.det = { tex: nm, s: parseFloat(qs.get('relief') || '.7') }; patchSurface(m); }
     }
     m.name = src.name; m.userData.k = k; if (u.tex) m.userData.texName = u.tex.replace(/\.\w+$/, '');
+    if (u.tile) m.userData.tile = u.tile;
     return m;
   }
 
@@ -345,11 +367,13 @@
     console.log('[villa] probes', P.length, 'glossy meshes', gloss.length);
   }
 
-  function recapture(renderer, scene3) {
+  // refresh some probes by name (after a style change), on the live scene
+  V.recapture = (names) => { const sc = document.querySelector('a-scene'); if (sc && sc.renderer) recapture(sc.renderer, sc.object3D, names); };
+  function recapture(renderer, scene3, names) {
     if (!V.probes || !V.probes.length) return;
     V.glossMeshes.forEach((m) => (m.visible = false));
     const hide = []; scene3.traverse((o) => { if (o.userData.noProbe && o.visible) { o.visible = false; hide.push(o); } });
-    V.probes.forEach((p) => { scene3.add(p.cam); p.cam.update(renderer, scene3); scene3.remove(p.cam); });
+    V.probes.forEach((p) => { if (names && !names.includes(p.name)) return; scene3.add(p.cam); p.cam.update(renderer, scene3); scene3.remove(p.cam); });
     V.glossMeshes.forEach((m) => (m.visible = true)); hide.forEach((o) => (o.visible = true));
   }
 
@@ -449,6 +473,7 @@
           r.toneMappingExposure = V.tmBase;
           progress('Polishing the marble', .9);
           setTimeout(() => {
+            if (V.beforeProbes) try { V.beforeProbes(r); } catch (e) { console.warn('[villa] style setup failed', e); }
             if (!V.Q.noProbes) captureProbes(r, sceneEl.object3D);
             console.log('[villa] ready in', Math.round(performance.now() - t0), 'ms');
             V.checkGPU(r); setTimeout(() => V.checkGPU(r), 4000);     // uploads finish over the first frames
