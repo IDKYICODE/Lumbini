@@ -52,7 +52,9 @@ const readBody = (req) => new Promise((ok, bad) => {
   req.on('end', () => ok(s)); req.on('error', bad);
 });
 
+const adminApi = require('./admin');                 // finish catalogue + client presentations (relay/data, git-ignored)
 const server = http.createServer(async (req, res) => {
+  if (adminApi.handle(req, res, okOrigin)) return;
   const origin = req.headers.origin || '';
   if (req.url.startsWith('/chat')) {
     const cors = okOrigin(origin) ? { 'access-control-allow-origin': origin, vary: 'origin' } : {};

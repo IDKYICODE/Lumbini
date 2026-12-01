@@ -1,0 +1,521 @@
+{
+ "surfaces": [
+  {
+   "key": "walls",
+   "label": "Walls"
+  },
+  {
+   "key": "feature",
+   "label": "TV feature wall"
+  },
+  {
+   "key": "wood",
+   "label": "Wood finish (TV unit, shelves)"
+  },
+  {
+   "key": "sofa",
+   "label": "Sofa fabric"
+  },
+  {
+   "key": "floor",
+   "label": "Floor"
+  }
+ ],
+ "items": [
+  {
+   "id": "ivory",
+   "name": "Ivory paint",
+   "kind": "color",
+   "color": "#F3EBDA",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "sand",
+   "name": "Sand paint",
+   "kind": "color",
+   "color": "#DCC7A6",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "greige",
+   "name": "Greige paint",
+   "kind": "color",
+   "color": "#BDB3A5",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "sage",
+   "name": "Sage paint",
+   "kind": "color",
+   "color": "#A9B79B",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "olive",
+   "name": "Olive grove paint",
+   "kind": "color",
+   "color": "#7E8766",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "dusk",
+   "name": "Dusty blue paint",
+   "kind": "color",
+   "color": "#93A6B7",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "navy",
+   "name": "Midnight navy paint",
+   "kind": "color",
+   "color": "#34445F",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "terracotta",
+   "name": "Terracotta paint",
+   "kind": "color",
+   "color": "#C47652",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "blush",
+   "name": "Blush paint",
+   "kind": "color",
+   "color": "#E3C2B6",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "charcoal",
+   "name": "Charcoal paint",
+   "kind": "color",
+   "color": "#4C4E51",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "walls",
+    "feature"
+   ]
+  },
+  {
+   "id": "walnut",
+   "name": "Walnut veneer",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/walnut_veneer.jpg",
+   "tileCm": [
+    120,
+    120
+   ],
+   "gloss": null,
+   "surfaces": [
+    "feature",
+    "wood"
+   ]
+  },
+  {
+   "id": "teak",
+   "name": "Teak veneer",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/teak_veneer.jpg",
+   "tileCm": [
+    150,
+    150
+   ],
+   "gloss": null,
+   "surfaces": [
+    "feature",
+    "wood"
+   ]
+  },
+  {
+   "id": "oak",
+   "name": "Natural oak veneer",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/oak_veneer_01.jpg",
+   "tileCm": [
+    120,
+    120
+   ],
+   "gloss": null,
+   "surfaces": [
+    "feature",
+    "wood"
+   ]
+  },
+  {
+   "id": "smoked",
+   "name": "Smoked walnut",
+   "kind": "texture",
+   "color": "#7C6A5E",
+   "tex": "assets/tex/walnut_veneer.jpg",
+   "tileCm": [
+    120,
+    120
+   ],
+   "gloss": null,
+   "surfaces": [
+    "feature",
+    "wood"
+   ]
+  },
+  {
+   "id": "washedoak",
+   "name": "Washed oak",
+   "kind": "texture",
+   "color": "#F2ECE2",
+   "tex": "assets/tex/oak_veneer_01.jpg",
+   "tileCm": [
+    120,
+    120
+   ],
+   "gloss": null,
+   "surfaces": [
+    "feature",
+    "wood"
+   ]
+  },
+  {
+   "id": "fluted",
+   "name": "Fluted panel",
+   "kind": "texture",
+   "color": "#C9B9A2",
+   "tex": "assets/tex/fluted.jpg",
+   "tileCm": [
+    48,
+    300
+   ],
+   "gloss": null,
+   "surfaces": [
+    "feature"
+   ]
+  },
+  {
+   "id": "stone",
+   "name": "Stone cladding",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/stone_tile_wall.jpg",
+   "tileCm": [
+    200,
+    200
+   ],
+   "gloss": null,
+   "surfaces": [
+    "feature"
+   ]
+  },
+  {
+   "id": "marblewall",
+   "name": "Book-matched marble",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/marble_01.jpg",
+   "tileCm": [
+    160,
+    160
+   ],
+   "gloss": 0.22,
+   "surfaces": [
+    "feature"
+   ]
+  },
+  {
+   "id": "boucle_sand",
+   "name": "Sand bouclé",
+   "kind": "color",
+   "color": "#D9C8AE",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "sofa"
+   ]
+  },
+  {
+   "id": "boucle_grey",
+   "name": "Grey bouclé",
+   "kind": "color",
+   "color": "#B7B3AC",
+   "tex": "",
+   "tileCm": [
+    100,
+    100
+   ],
+   "gloss": null,
+   "surfaces": [
+    "sofa"
+   ]
+  },
+  {
+   "id": "v_sage",
+   "name": "Sage velvet",
+   "kind": "texture",
+   "color": "#7E9472",
+   "tex": "assets/tex/velour_velvet_g.jpg",
+   "tileCm": [
+    60,
+    60
+   ],
+   "gloss": null,
+   "surfaces": [
+    "sofa"
+   ]
+  },
+  {
+   "id": "v_navy",
+   "name": "Navy velvet",
+   "kind": "texture",
+   "color": "#2E3F6E",
+   "tex": "assets/tex/velour_velvet_g.jpg",
+   "tileCm": [
+    60,
+    60
+   ],
+   "gloss": null,
+   "surfaces": [
+    "sofa"
+   ]
+  },
+  {
+   "id": "v_rust",
+   "name": "Rust velvet",
+   "kind": "texture",
+   "color": "#A65A3C",
+   "tex": "assets/tex/velour_velvet_g.jpg",
+   "tileCm": [
+    60,
+    60
+   ],
+   "gloss": null,
+   "surfaces": [
+    "sofa"
+   ]
+  },
+  {
+   "id": "v_mustard",
+   "name": "Mustard velvet",
+   "kind": "texture",
+   "color": "#C99A3E",
+   "tex": "assets/tex/velour_velvet_g.jpg",
+   "tileCm": [
+    60,
+    60
+   ],
+   "gloss": null,
+   "surfaces": [
+    "sofa"
+   ]
+  },
+  {
+   "id": "linen",
+   "name": "Grey linen",
+   "kind": "texture",
+   "color": "#A29C93",
+   "tex": "assets/tex/rough_linen_g.jpg",
+   "tileCm": [
+    40,
+    40
+   ],
+   "gloss": null,
+   "surfaces": [
+    "sofa"
+   ]
+  },
+  {
+   "id": "herringbone",
+   "name": "Herringbone wool",
+   "kind": "texture",
+   "color": "#C2B6A4",
+   "tex": "assets/tex/poly_wool_herringbone_g.jpg",
+   "tileCm": [
+    50,
+    50
+   ],
+   "gloss": null,
+   "surfaces": [
+    "sofa"
+   ]
+  },
+  {
+   "id": "leather",
+   "name": "Tan leather",
+   "kind": "texture",
+   "color": "#C98F5E",
+   "tex": "assets/tex/fabric_leather_02.jpg",
+   "tileCm": [
+    80,
+    80
+   ],
+   "gloss": null,
+   "surfaces": [
+    "sofa"
+   ]
+  },
+  {
+   "id": "statuario",
+   "name": "Statuario marble",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/marble_01.jpg",
+   "tileCm": [
+    240,
+    240
+   ],
+   "gloss": 0.55,
+   "surfaces": [
+    "floor"
+   ]
+  },
+  {
+   "id": "oakplanks",
+   "name": "Oak planks",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/oak_wood_planks.jpg",
+   "tileCm": [
+    200,
+    200
+   ],
+   "gloss": 0.08,
+   "surfaces": [
+    "floor"
+   ]
+  },
+  {
+   "id": "lightoak",
+   "name": "Light oak planks",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/oak_planks.jpg",
+   "tileCm": [
+    240,
+    240
+   ],
+   "gloss": 0.1,
+   "surfaces": [
+    "floor"
+   ]
+  },
+  {
+   "id": "terrazzo",
+   "name": "Terrazzo",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/terrazzo_tiles.jpg",
+   "tileCm": [
+    160,
+    160
+   ],
+   "gloss": 0.25,
+   "surfaces": [
+    "floor"
+   ]
+  },
+  {
+   "id": "granite",
+   "name": "Granite tile",
+   "kind": "texture",
+   "color": "",
+   "tex": "assets/tex/granite_tile.jpg",
+   "tileCm": [
+    120,
+    120
+   ],
+   "gloss": 0.2,
+   "surfaces": [
+    "floor"
+   ]
+  }
+ ]
+}

@@ -52,7 +52,7 @@
     const n = V.nav;
     if (m.t === 'status') {
       peer = m.peer; render();
-      if (peer && role === 'guide' && n && n.ready) { sendJump(); send({ t: 'mood', mood: V.mood }); if (V.style) send({ t: 'styleAll', state: V.style.state }); }
+      if (peer && role === 'guide' && n && n.ready) { sendJump(); send({ t: 'mood', mood: V.mood }); if (V.style) { if (V.style.code) send({ t: 'design', code: V.style.code }); send({ t: 'styleAll', state: V.style.state }); } }
       if (role === 'client' && V.voice) V.voice.say(peer ? 'Guide connected' : 'Guide disconnected');
       return;
     }
@@ -61,6 +61,7 @@
       if (m.t === 'jump') lastJump = m;                        // applied behind a fade in tick
       else if (m.t === 'style' && V.style) V.style.apply(m.key, m.id, { from: 'remote' });
       else if (m.t === 'dims' && V.dims) setTimeout(() => V.dims.show({ from: 'remote', quiet: true }), 400);       // after a move has landed
+      else if (m.t === 'design' && V.style) V.style.loadSet(m.code);
       else if (m.t === 'styleAll' && V.style) Object.entries(m.state || {}).forEach(([k, id]) => V.style.apply(k, id, { from: 'remote' }));
       else if (m.t === 'mv') { n.tx = m.x; n.ty = m.y; n.tz = m.z; }
       else if (m.t === 'mood' && m.mood !== V.mood && !n.pending) { n.pending = { t: 'mood', mood: m.mood }; n.fadeDir = 1; }

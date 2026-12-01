@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vana Design Admin</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2715%27 fill=%27%232B1E16%27/%3E%3Cpath d=%27M16 7c5 4 6 10 0 18-6-8-5-14 0-18z%27 fill=%27%23B9905C%27/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { --ground:#1E1611; --panel:#2B1E16; --panel2:#352619; --ink:#FBF8F3; --muted:#D9C4A4; --gold:#B9905C; --line:rgba(185,144,92,.35); --bad:#E2604A; --ok:#8FC28A; }
+    * { box-sizing:border-box; }
+    html, body { margin:0; background:var(--ground); color:var(--ink); font:400 14px/1.45 Jost, system-ui, sans-serif; }
+    button, input, select { font:inherit; color:inherit; }
+    header.top { display:flex; align-items:center; gap:18px; padding:14px 24px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--ground); z-index:5; flex-wrap:wrap; }
+    header.top h1 { margin:0; font:600 26px/1 'Cormorant Garamond', serif; }
+    header.top h1 span { font:500 11px Jost; letter-spacing:.22em; text-transform:uppercase; color:var(--muted); margin-left:10px; }
+    nav.tabs { display:flex; gap:6px; }
+    nav.tabs button, .btn { border:1px solid var(--line); background:transparent; border-radius:999px; padding:7px 16px; cursor:pointer; }
+    nav.tabs button[aria-pressed="true"], .btn.main { background:var(--gold); color:#2B1E16; border-color:var(--gold); }
+    .btn.bad { border-color:rgba(226,96,74,.6); color:#F3B4A8; }
+    a.btn { color:var(--ink); text-decoration:none; display:inline-block; }
+    .btn:disabled { opacity:.4; cursor:default; }
+    #status { margin-left:auto; font-size:12.5px; color:var(--muted); display:flex; gap:8px; align-items:center; }
+    #status i { width:9px; height:9px; border-radius:50%; background:var(--bad); display:inline-block; }
+    #status.ok i { background:var(--ok); }
+    main { padding:20px 24px 60px; }
+    .hide { display:none !important; }
+    /* library */
+    .bar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+    .chip { border:1px solid var(--line); border-radius:999px; padding:5px 12px; cursor:pointer; background:transparent; font-size:13px; }
+    .chip[aria-pressed="true"] { border-color:var(--gold); background:rgba(185,144,92,.2); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:12px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; cursor:pointer; transition:border-color .2s; }
+    .card:hover { border-color:var(--gold); }
+    .sw { height:92px; background-size:cover; background-position:center; }
+    .card .meta { padding:8px 10px 10px; }
+    .card b { display:block; font-weight:500; }
+    .card small { color:var(--muted); font-size:11.5px; }
+    /* drawer */
+    #drawer { position:fixed; top:0; right:0; bottom:0; width:380px; max-width:100%; background:var(--panel); border-left:1px solid var(--line); z-index:10; transform:translateX(100%); transition:transform .25s; display:flex; flex-direction:column; }
+    #drawer.open { transform:none; }
+    #drawer header { padding:18px 20px 6px; display:flex; justify-content:space-between; align-items:center; }
+    #drawer h2 { margin:0; font:600 24px 'Cormorant Garamond', serif; }
+    #drawer .body { flex:1; overflow:auto; padding:6px 20px 20px; }
+    #drawer footer { padding:12px 20px; display:flex; gap:8px; border-top:1px solid var(--line); }
+    label.f { display:block; margin:12px 0 4px; font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); }
+    input[type=text], input[type=number], select { width:100%; background:var(--ground); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+    input[type=color] { width:56px; height:36px; border:1px solid var(--line); border-radius:8px; background:var(--ground); padding:2px; }
+    .row { display:flex; gap:8px; align-items:center; }
+    .checks { display:flex; flex-wrap:wrap; gap:6px; }
+    .checks label { border:1px solid var(--line); border-radius:999px; padding:4px 10px; cursor:pointer; font-size:13px; display:flex; gap:6px; align-items:center; }
+    #preview { height:150px; border-radius:10px; border:1px solid var(--line); background-repeat:repeat; margin-top:8px; }
+    .hint { color:var(--muted); font-size:12px; margin-top:4px; }
+    /* presentations */
+    .two { display:grid; grid-template-columns:260px 1fr; gap:20px; align-items:start; }
+    .list { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+    .list button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); background:transparent; padding:10px 14px; cursor:pointer; }
+    .list button[aria-current="true"] { background:rgba(185,144,92,.2); }
+    .list button small { display:block; color:var(--muted); font-size:11.5px; }
+    .editor { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 20px; }
+    .editor h2 { margin:0 0 4px; font:600 26px 'Cormorant Garamond', serif; }
+    .link { display:flex; gap:8px; align-items:center; margin:8px 0 6px; flex-wrap:wrap; }
+    .link code { background:var(--ground); border:1px solid var(--line); border-radius:8px; padding:6px 10px; font-size:12.5px; word-break:break-all; }
+    .surf { border-top:1px solid var(--line); padding:14px 0 6px; }
+    .surf h3 { margin:0 0 8px; font:500 11px Jost; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .surf h3 span { letter-spacing:.02em; text-transform:none; font-size:12.5px; color:var(--ink); }
+    .opts { display:flex; flex-wrap:wrap; gap:8px; }
+    .opt { width:74px; cursor:pointer; text-align:center; font-size:11px; line-height:1.2; color:var(--muted); position:relative; border:0; background:none; padding:0; }
+    .opt .s { width:74px; height:54px; border-radius:9px; background-size:cover; background-position:center; border:2px solid rgba(255,255,255,.1); margin-bottom:4px; }
+    .opt[aria-pressed="true"] .s { border-color:var(--gold); box-shadow:0 0 0 2px rgba(185,144,92,.5); }
+    .opt[aria-pressed="true"] { color:var(--ink); }
+    .opt[aria-pressed="true"]::after { content:'✓'; position:absolute; top:4px; right:6px; width:18px; height:18px; border-radius:50%; background:var(--gold); color:#2B1E16; font:600 12px/18px Jost; }
+    .opt.live .s { outline:3px solid var(--ok); outline-offset:2px; }
+    .first { display:flex; gap:8px; align-items:center; margin-top:8px; font-size:12.5px; color:var(--muted); }
+    .first select { width:auto; min-width:180px; }
+    #live { font-size:12.5px; color:var(--muted); margin-left:auto; }
+    #live b { color:var(--ok); font-weight:500; }
+    #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--panel2); border:1px solid var(--line); border-radius:999px; padding:8px 18px; opacity:0; transition:opacity .25s; pointer-events:none; z-index:20; }
+    #toast.on { opacity:1; }
+    .empty { color:var(--muted); padding:30px; text-align:center; }
+    @media (max-width:760px) { .two { grid-template-columns:1fr; } #status { margin-left:0; } }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <h1>Vana <span>Design admin</span></h1>
+    <nav class="tabs"><button data-tab="lib" aria-pressed="true">Library</button><button data-tab="pres" aria-pressed="false">Presentations</button></nav>
+    <div id="status"><i></i><span>Connecting to the relay…</span></div>
+  </header>
+
+  <main>
+    <section id="lib">
+      <div class="bar">
+        <div id="filters" class="bar" style="margin:0"></div>
+        <span style="flex:1"></span>
+        <button class="btn" id="addColor">+ Colour</button>
+        <button class="btn main" id="addTex">+ Texture</button>
+      </div>
+      <div class="grid" id="items"></div>
+    </section>
+
+    <section id="pres" class="hide">
+      <div class="two">
+        <div>
+          <div class="bar"><input type="text" id="newClient" placeholder="Client name, e.g. Sharma family"><button class="btn main" id="newPres">New</button></div>
+          <div class="list" id="presList"></div>
+        </div>
+        <div class="editor" id="editor"><div class="empty">Create a presentation for a client, or pick one on the left.</div></div>
+      </div>
+    </section>
+  </main>
+
+  <aside id="drawer" aria-label="Edit item">
+    <header><h2 id="dTitle">New colour</h2><button class="btn" id="dClose" aria-label="Close">×</button></header>
+    <div class="body">
+      <label class="f">Name</label><input type="text" id="fName" maxlength="60" placeholder="e.g. Sage paint">
+      <div id="fTexBox">
+        <label class="f">Texture photo</label>
+        <input type="file" id="fFile" accept="image/jpeg,image/png">
+        <div class="hint">A square photo of the sample that repeats without seams. It is resized to at most 2048 px.</div>
+        <label class="f">Size of one repeat (cm)</label>
+        <div class="row"><input type="number" id="fW" min="5" max="1000" step="1" value="60"><span>×</span><input type="number" id="fH" min="5" max="1000" step="1" value="60"></div>
+        <div class="hint">How big the photo is in real life: a 60 cm tile, a 120 cm veneer sheet.</div>
+        <div id="preview"></div>
+        <div class="hint">Preview of the repeat: check for visible seams.</div>
+      </div>
+      <label class="f" id="fColorLabel">Colour</label>
+      <div class="row"><input type="color" id="fColor" value="#A9B79B"><input type="text" id="fHex" maxlength="7" style="width:110px"><label class="row" id="fTintBox" style="gap:6px;font-size:13px"><input type="checkbox" id="fTint"> tint the photo</label></div>
+      <label class="f">Finish</label>
+      <select id="fGloss"><option value="">Same as the surface</option><option value="0">Matte</option><option value="0.12">Satin</option><option value="0.3">Semi-gloss</option><option value="0.55">Polished</option></select>
+      <label class="f">Can be used on</label>
+      <div class="checks" id="fSurf"></div>
+    </div>
+    <footer><button class="btn bad" id="dDelete">Delete</button><span style="flex:1"></span><button class="btn" id="dCancel">Cancel</button><button class="btn main" id="dSave">Save</button></footer>
+  </aside>
+  <div id="toast"></div>
+
+<script>
+(() => {
+  const RELAY = new URLSearchParams(location.search).get('relay') || `http://${location.hostname}:8091`;
+  const KEY = (() => { try { return sessionStorage.getItem('adminKey') || ''; } catch (_) { return ''; } })();
+  const $ = (id) => document.getElementById(id);
+  const api = async (path, opts = {}) => {
+    const r = await fetch(RELAY + path, { ...opts, headers: { ...(opts.headers || {}), ...(KEY ? { 'x-admin-key': KEY } : {}) } });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); return j;
+  };
+  const toast = (t) => { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => $('toast').classList.remove('on'), 2200); };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const src = (t) => (t.startsWith('/data/') ? RELAY + t : t);
+  const swatchCss = (it) => it.kind === 'color' ? `background:${it.color}` :
+    (it.color ? `background:${it.color} url(${src(it.tex)}) center/cover;background-blend-mode:multiply` : `background-image:url(${src(it.tex)})`);
+  let CAT = { surfaces: [], items: [] }, filter = 'all', info = { lan: [] };
+
+  /* ---------- tabs ---------- */
+  document.querySelectorAll('nav.tabs button').forEach((b) => (b.onclick = () => {
+    document.querySelectorAll('nav.tabs button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    $('lib').classList.toggle('hide', b.dataset.tab !== 'lib'); $('pres').classList.toggle('hide', b.dataset.tab !== 'pres');
+    if (b.dataset.tab === 'pres') loadList();
+  }));
+
+  /* ---------- library ---------- */
+  const label = (k) => (CAT.surfaces.find((s) => s.key === k) || {}).label || k;
+  function renderLib() {
+    $('filters').innerHTML = '';
+    [['all', 'All']].concat(CAT.surfaces.map((s) => [s.key, s.label.replace(/ \(.*/, '')])).forEach(([k, t]) => {
+      const n = k === 'all' ? CAT.items.length : CAT.items.filter((i) => i.surfaces.includes(k)).length;
+      const b = document.createElement('button'); b.className = 'chip'; b.textContent = `${t} · ${n}`; b.setAttribute('aria-pressed', filter === k);
+      b.onclick = () => { filter = k; renderLib(); }; $('filters').appendChild(b);
+    });
+    const list = CAT.items.filter((i) => filter === 'all' || i.surfaces.includes(filter));
+    $('items').innerHTML = list.length ? '' : '<div class="empty">Nothing here yet.</div>';
+    list.forEach((it) => {
+      const c = document.createElement('div'); c.className = 'card'; c.tabIndex = 0;
+      c.innerHTML = `<div class="sw" style="${swatchCss(it)}"></div><div class="meta"><b>${esc(it.name)}</b><small>${it.kind === 'color' ? it.color : it.tileCm[0] + ' × ' + it.tileCm[1] + ' cm'} · ${it.surfaces.map((k) => esc(label(k).replace(/ \(.*/, ''))).join(', ') || 'not assigned'}</small></div>`;
+      c.onclick = () => openDrawer(it); c.onkeydown = (e) => e.key === 'Enter' && openDrawer(it); $('items').appendChild(c);
+    });
+  }
+  let editing = null, pendingTex = null;
+  function openDrawer(it) {
+    editing = it ? JSON.parse(JSON.stringify(it)) : null; pendingTex = null;
+    const kind = it ? it.kind : openDrawer.kind;
+    $('dTitle').textContent = it ? 'Edit ' + (kind === 'color' ? 'colour' : 'texture') : 'New ' + (kind === 'color' ? 'colour' : 'texture');
+    $('fName').value = it ? it.name : '';
+    $('fTexBox').classList.toggle('hide', kind !== 'texture'); $('fTintBox').classList.toggle('hide', kind !== 'texture');
+    $('fColorLabel').textContent = kind === 'texture' ? 'Tint (optional)' : 'Colour';
+    const col = (it && it.color) || '#A9B79B'; $('fColor').value = col; $('fHex').value = col; $('fTint').checked = !!(it && it.kind === 'texture' && it.color);
+    $('fW').value = it ? it.tileCm[0] : 60; $('fH').value = it ? it.tileCm[1] : 60; $('fFile').value = '';
+    $('fGloss').value = it && it.gloss != null ? String(it.gloss) : '';
+    if (it && it.gloss != null && ![...$('fGloss').options].some((o) => o.value === String(it.gloss))) { const o = new Option('Custom ' + it.gloss, String(it.gloss)); $('fGloss').add(o); $('fGloss').value = String(it.gloss); }
+    $('fSurf').innerHTML = '';
+    CAT.surfaces.forEach((s) => { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" value="${s.key}" ${(it ? it.surfaces : filter !== 'all' ? [filter] : []).includes(s.key) ? 'checked' : ''}> ${esc(s.label)}`; $('fSurf').appendChild(l); });
+    $('dDelete').classList.toggle('hide', !it); preview(); $('drawer').classList.add('open'); $('drawer').dataset.kind = kind; $('fName').focus();
+  }
+  function preview() {
+    const t = pendingTex ? pendingTex.url : editing && editing.tex ? src(editing.tex) : '';
+    const w = Math.max(5, +$('fW').value || 60), h = Math.max(5, +$('fH').value || 60), px = 60;           // 60 px per repeat at 60 cm
+    $('preview').style.backgroundImage = t ? `url(${t})` : 'none';
+    $('preview').style.backgroundSize = `${px * w / 60}px ${px * h / 60}px`;
+    $('preview').style.backgroundColor = $('fTint').checked ? $('fColor').value : 'transparent';
+    $('preview').style.backgroundBlendMode = $('fTint').checked ? 'multiply' : 'normal';
+  }
+  ['fW', 'fH', 'fTint'].forEach((id) => $(id).addEventListener('input', preview));
+  $('fColor').addEventListener('input', () => { $('fHex').value = $('fColor').value.toUpperCase(); preview(); });
+  $('fHex').addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test($('fHex').value)) { $('fColor').value = $('fHex').value; preview(); } });
+  $('fFile').addEventListener('change', async () => {
+    const f = $('fFile').files[0]; if (!f) return;
+    const img = await createImageBitmap(f), s = Math.min(1, 2048 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', .9));
+    pendingTex = { blob, url: URL.createObjectURL(blob) }; if (!$('fName').value) $('fName').value = f.name.replace(/\.\w+$/, '').replace(/[_-]+/g, ' ');
+    preview();
+  });
+  const closeDrawer = () => { $('drawer').classList.remove('open'); editing = null; };
+  $('dClose').onclick = $('dCancel').onclick = closeDrawer;
+  $('addColor').onclick = () => { openDrawer.kind = 'color'; openDrawer(null); };
+  $('addTex').onclick = () => { openDrawer.kind = 'texture'; openDrawer(null); };
+  $('dSave').onclick = async () => {
+    const kind = $('drawer').dataset.kind, it = editing || { id: '', kind };
+    it.name = $('fName').value.trim() || 'Untitled';
+    it.surfaces = [...$('fSurf').querySelectorAll('input:checked')].map((x) => x.value);
+    it.gloss = $('fGloss').value === '' ? null : +$('fGloss').value;
+    if (kind === 'color') it.color = $('fColor').value.toUpperCase();
+    else {
+      if (pendingTex) { try { it.tex = (await api('/api/upload', { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: pendingTex.blob })).tex; } catch (e) { return toast('Upload failed: ' + e.message); } }
+      if (!it.tex) return toast('Choose a texture photo first');
+      it.tileCm = [+$('fW').value || 60, +$('fH').value || 60]; it.color = $('fTint').checked ? $('fColor').value.toUpperCase() : '';
+    }
+    if (!it.surfaces.length) return toast('Pick at least one surface it can be used on');
+    const items = CAT.items.filter((x) => x.id !== it.id); if (!it.id) it.id = it.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').slice(0, 30) + '_' + Math.random().toString(36).slice(2, 6);
+    const at = CAT.items.findIndex((x) => x.id === it.id); if (at >= 0) items.splice(at, 0, it); else items.push(it);
+    try { await api('/api/catalog', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }) }); } catch (e) { return toast('Save failed: ' + e.message); }
+    await loadCat(); closeDrawer(); toast('Saved: ' + it.name);
+  };
+  $('dDelete').onclick = async () => {
+    if (!editing || !confirm('Delete "' + editing.name + '" from the library? Presentations that offered it will lose this option.')) return;
+    await api('/api/catalog', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: CAT.items.filter((x) => x.id !== editing.id) }) });
+    await loadCat(); closeDrawer(); toast('Deleted');
+  };
+  async function loadCat() { CAT = await api('/api/catalog'); renderLib(); }
+
+  /* ---------- presentations ---------- */
+  let cur = null, liveT = 0;
+  async function loadList(select) {
+    const list = await api('/api/sets');
+    $('presList').innerHTML = list.length ? '' : '<div class="empty">No presentations yet.</div>';
+    list.forEach((p) => {
+      const b = document.createElement('button'); b.setAttribute('aria-current', !!cur && cur.code === p.code);
+      b.innerHTML = `${esc(p.client || '(no name)')}<small>${p.code} · ${new Date(p.updated).toLocaleString()}</small>`;
+      b.onclick = () => openSet(p.code); $('presList').appendChild(b);
+    });
+    if (select) openSet(select);
+  }
+  $('newPres').onclick = async () => {
+    const client = $('newClient').value.trim(); if (!client) return toast('Type the client name first');
+    const s = await api('/api/sets', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client }) });
+    $('newClient').value = ''; await loadList(s.code); toast('Created ' + s.code);
+  };
+  async function openSet(code) {
+    const r = await api('/api/sets/' + code);
+    cur = { code: r.code, client: r.client, picks: r.picks || {}, surfaces: {} };
+    for (const s of CAT.surfaces) { const x = r.surfaces[s.key] || { items: [], original: true, first: 'original' }; cur.surfaces[s.key] = { items: x.items.map((i) => i.id), original: x.original, first: x.first }; }
+    renderEditor(); [...$('presList').children].forEach((b) => b.setAttribute('aria-current', b.textContent.includes(code)));
+    clearInterval(liveT); liveT = setInterval(live, 2000);
+  }
+  function tourLink() {
+    const host = location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? (info.lan[0] || location.hostname) : location.hostname;
+    return `${location.protocol}//${host}${location.port ? ':' + location.port : ''}/?design=${cur.code}&spot=Living`;
+  }
+  function renderEditor() {
+    const e = $('editor');
+    e.innerHTML = `<div class="row" style="align-items:flex-start"><div><h2>${esc(cur.client || '(no name)')}</h2><div class="hint">Code <b>${cur.code}</b>. Tick the options agreed with this client; only these appear in the tour.</div></div>
+      <div id="live"></div></div>
+      <div class="link"><code id="link">${esc(tourLink())}</code><button class="btn" id="copy">Copy link</button><a class="btn" id="open" target="_blank" rel="noopener">Open tour</a></div>
+      <div id="surfs"></div>
+      <div class="row" style="margin-top:16px"><button class="btn bad" id="del">Delete presentation</button><span style="flex:1"></span><button class="btn main" id="save">Save</button></div>`;
+    $('open').href = `/?design=${cur.code}&spot=Living`;
+    $('copy').onclick = () => navigator.clipboard.writeText(tourLink()).then(() => toast('Link copied'), () => toast(tourLink()));
+    $('save').onclick = saveSet;
+    $('del').onclick = async () => { if (!confirm('Delete the presentation for ' + (cur.client || cur.code) + '? The tour link stops working.')) return; await api('/api/sets/' + cur.code, { method: 'DELETE' }); cur = null; clearInterval(liveT); $('editor').innerHTML = '<div class="empty">Deleted.</div>'; loadList(); };
+    CAT.surfaces.forEach((s) => {
+      const x = cur.surfaces[s.key], all = CAT.items.filter((i) => i.surfaces.includes(s.key));
+      const d = document.createElement('div'); d.className = 'surf';
+      d.innerHTML = `<h3>${esc(s.label)}<span>${x.items.length} of ${all.length} ticked</span></h3>`;
+      const row = document.createElement('div'); row.className = 'opts';
+      all.forEach((it) => {
+        const b = document.createElement('button'); b.className = 'opt'; b.setAttribute('aria-pressed', x.items.includes(it.id)); b.dataset.id = it.id;
+        b.innerHTML = `<div class="s" style="${swatchCss(it)}"></div>${esc(it.name)}`;
+        b.onclick = () => { const i = x.items.indexOf(it.id); if (i >= 0) x.items.splice(i, 1); else x.items.push(it.id); if (!x.items.includes(x.first) && x.first !== 'original') x.first = x.original ? 'original' : x.items[0] || 'original'; renderEditor(); };
+        row.appendChild(b);
+      });
+      d.appendChild(row);
+      const f = document.createElement('div'); f.className = 'first';
+      f.innerHTML = `<label class="row" style="gap:6px"><input type="checkbox" ${x.original ? 'checked' : ''}> offer "As designed"</label><span style="flex:1"></span>Starts as <select></select>`;
+      f.querySelector('input').onchange = (ev) => { x.original = ev.target.checked; if (!x.original && x.first === 'original') x.first = x.items[0] || 'original'; renderEditor(); };
+      const sel = f.querySelector('select');
+      (x.original ? [['original', 'As designed']] : []).concat(x.items.map((id) => [id, (CAT.items.find((i) => i.id === id) || {}).name || id])).forEach(([v, t]) => sel.add(new Option(t, v)));
+      sel.value = x.first; sel.onchange = () => (x.first = sel.value);
+      d.appendChild(f); $('surfs').appendChild(d);
+    });
+    live();
+  }
+  async function saveSet() {
+    try { await api('/api/sets/' + cur.code, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client: cur.client, surfaces: cur.surfaces }) }); toast('Saved: the tour shows these options now'); loadList(); }
+    catch (e) { toast('Save failed: ' + e.message); }
+  }
+  // live: what the client has chosen in the tour right now
+  async function live() {
+    if (!cur || !$('live')) return;
+    try {
+      const r = await api('/api/sets/' + cur.code), picks = r.picks || {};
+      document.querySelectorAll('.opt').forEach((b) => b.classList.toggle('live', Object.values(picks).includes(b.dataset.id)));
+      const names = Object.entries(picks).filter(([, id]) => id !== 'original').map(([k, id]) => (CAT.items.find((i) => i.id === id) || {}).name || id);
+      $('live').innerHTML = r.picked ? `In the tour now: <b>${names.length ? esc(names.join(', ')) : 'as designed'}</b><br><small>updated ${new Date(r.picked).toLocaleTimeString()}</small>` : 'Not opened in the tour yet';
+    } catch (_) {}
+  }
+
+  /* ---------- start ---------- */
+  (async () => {
+    try {
+      info = await api('/api/info');
+      if (!info.admin) { const k = prompt('Admin password'); if (k) { try { sessionStorage.setItem('adminKey', k); } catch (_) {} location.reload(); } throw new Error('not signed in'); }
+      $('status').classList.add('ok'); $('status').querySelector('span').textContent = 'Relay connected';
+      await loadCat();
+    } catch (e) { $('status').querySelector('span').textContent = 'Relay not reachable (' + e.message + '): start it with  node relay/server.js'; }
+  })();
+})();
+</script>
+</body>
+</html>

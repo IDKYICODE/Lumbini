@@ -12,37 +12,41 @@
   /* ---------------- the room (plan metres: x east, y north; heights above ground) ---------------- */
   const ROOM = { key: 'living', name: 'Living room', spot: 'Living', x0: 6.97, y0: 10.54, x1: 12.07, y1: 15.36, z0: .40, z1: 3.70 };
 
-  /* ---------------- catalogue ---------------- */
-  // paint keeps the wall's own plaster texture and only re-tints it; finishes bring their own texture (tile = metres per repeat)
-  const paint = (id, name, color) => ({ id, name, color });
-  const fin = (id, name, tex, tile, o = {}) => ({ id, name, tex, tile: [].concat(tile, tile).slice(0, 2), ...o });
-  const PAINTS = [
-    paint('ivory', 'Ivory', '#F3EBDA'), paint('sand', 'Sand', '#DCC7A6'), paint('greige', 'Greige', '#BDB3A5'), paint('sage', 'Sage', '#A9B79B'),
-    paint('olive', 'Olive grove', '#7E8766'), paint('dusk', 'Dusty blue', '#93A6B7'), paint('navy', 'Midnight navy', '#34445F'),
-    paint('terracotta', 'Terracotta', '#C47652'), paint('blush', 'Blush', '#E3C2B6'), paint('charcoal', 'Charcoal', '#4C4E51'),
-  ];
-  const WOODS = [
-    fin('walnutw', 'Walnut', 'walnut_veneer', 1.2), fin('teakw', 'Teak', 'teak_veneer', 1.5), fin('oakw', 'Natural oak', 'oak_veneer_01', 1.2),
-    fin('smoked', 'Smoked walnut', 'walnut_veneer', 1.2, { color: '#7C6A5E' }), fin('whiteoak', 'Washed oak', 'oak_veneer_01', 1.2, { color: '#F2ECE2' }),
-  ];
+  /* ---------------- which surfaces can change (their options come from the client's presentation) ---------------- */
+  // Options are set per client on the admin board (admin.html): open the tour with ?design=CODE and only the options
+  // agreed with that client appear. Without a code the room stays as designed and the Style button is hidden.
   const SURFACES = [
-    { key: 'walls', label: 'Walls', mat: 'paint', options: PAINTS },
-    { key: 'feature', label: 'TV feature wall', mat: 'walnutV', options: WOODS.concat([
-      fin('fluted', 'Fluted panel', 'fluted', [.48, 3], { color: '#C9B9A2' }), fin('stone', 'Stone cladding', 'stone_tile_wall', 2),
-      fin('marblew', 'Book-matched marble', 'marble_01', 1.6, { gloss: .22 }), paint('fsage', 'Sage paint', '#A9B79B'), paint('fnavy', 'Navy paint', '#34445F')]) },
-    { key: 'wood', label: 'Wood finish (TV unit, shelves)', mat: 'walnut', options: WOODS },
-    { key: 'sofa', label: 'Sofa fabric', mat: 'boucle', options: [
-      paint('sand2', 'Sand bouclé', '#D9C8AE'), paint('grey2', 'Grey bouclé', '#B7B3AC'),
-      fin('sage', 'Sage velvet', 'velour_velvet_g', .6, { color: '#7E9472' }), fin('navy', 'Navy velvet', 'velour_velvet_g', .6, { color: '#2E3F6E' }),
-      fin('rust', 'Rust velvet', 'velour_velvet_g', .6, { color: '#A65A3C' }), fin('mustard', 'Mustard velvet', 'velour_velvet_g', .6, { color: '#C99A3E' }),
-      fin('linen', 'Grey linen', 'rough_linen_g', .4, { color: '#A29C93' }), fin('herring', 'Herringbone wool', 'poly_wool_herringbone_g', .5, { color: '#C2B6A4' }),
-      fin('leather', 'Tan leather', 'fabric_leather_02', .8, { color: '#C98F5E' })] },
-    { key: 'floor', label: 'Floor', mat: 'marble', options: [
-      fin('statuario', 'Statuario marble', 'marble_01', 2.4, { gloss: .55 }), fin('oakp', 'Oak planks', 'oak_wood_planks', 2.0, { gloss: .08 }),
-      fin('oakl', 'Light oak planks', 'oak_planks', 2.4, { gloss: .1 }), fin('terrazzo', 'Terrazzo', 'terrazzo_tiles', 1.6, { gloss: .25 }),
-      fin('granite', 'Granite tile', 'granite_tile', 1.2, { gloss: .2 })] },
+    { key: 'walls', label: 'Walls', mat: 'paint' }, { key: 'feature', label: 'TV feature wall', mat: 'walnutV' },
+    { key: 'wood', label: 'Wood finish (TV unit, shelves)', mat: 'walnut' }, { key: 'sofa', label: 'Sofa fabric', mat: 'boucle' },
+    { key: 'floor', label: 'Floor', mat: 'marble' },
   ];
-  SURFACES.forEach((s) => s.options.unshift({ id: 'original', name: 'As designed', original: true }));
+  SURFACES.forEach((x) => (x.options = [{ id: 'original', name: 'As designed', original: true }]));
+  const qs = new URLSearchParams(location.search);
+  const localHost = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+  const RELAY = (qs.get('relay') || (localHost ? `http://${location.hostname}:8091` : 'https://vana-villa-relay.onrender.com')).replace(/^ws/, 'http');
+  let design = null;                                        // the loaded presentation { code, client, surfaces }
+  const toOption = (it) => ({ id: it.id, name: it.name, color: it.kind === 'color' ? it.color : (it.color || null),
+    tex: it.kind === 'texture' ? it.tex : null, tile: (it.tileCm || [100, 100]).map((c) => c / 100), gloss: it.gloss });
+  const srcUrl = (t) => (t.startsWith('/data/') ? RELAY + t : t);
+  async function loadSet(code) {
+    code = String(code || '').toUpperCase().trim(); if (!code) return false;
+    if (design && design.code === code) return true;
+    try {
+      const r = await fetch(RELAY + '/api/sets/' + encodeURIComponent(code), { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status === 404 ? 'no presentation with code ' + code : 'relay ' + r.status);
+      design = await r.json();
+    } catch (e) { console.warn('[style]', e.message); toastSoon('Design code not found: styling is off'); return false; }
+    SURFACES.forEach((x) => {
+      const d = design.surfaces[x.key] || { items: [], original: true, first: 'original' };
+      x.options = (d.original ? [{ id: 'original', name: 'As designed', original: true }] : []).concat(d.items.map(toOption));
+      if (!x.options.length) x.options = [{ id: 'original', name: 'As designed', original: true }];
+      x.first = d.first; if (S[x.key]) S[x.key].options = x.options;
+    });
+    document.body.classList.toggle('style-on', SURFACES.some((x) => x.options.length > 1));
+    console.log('[style] presentation', design.code, 'for', design.client || '(no name)');
+    whenBoth(); return true;
+  }
+  let toastSoon = () => {};
 
   /* ---------------- setup: give the room's materials a style zone, upload every option texture ---------------- */
   const S = {}, state = {}, texCache = {};
@@ -50,18 +54,20 @@
   const box = { min: new T.Vector3(ROOM.x0, ROOM.z0, -ROOM.y1), max: new T.Vector3(ROOM.x1, ROOM.z1, -ROOM.y0) };
   const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true;
   const flat = new T.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1); flat.needsUpdate = true;
-  function texOf(name) {
-    if (texCache[name]) return texCache[name];
-    let t = V.hqTex && V.hqTex[name];                       // compressed high tier when loaded
+  const baseName = (src) => (src.startsWith('assets/tex/') ? src.slice(11).replace(/\.\w+$/, '') : null);
+  function texOf(src) {
+    if (texCache[src]) return texCache[src];
+    const name = baseName(src);
+    let t = name && V.hqTex && V.hqTex[name];               // compressed high tier when loaded
     if (!t) {
-      t = new T.TextureLoader().load('assets/tex/' + name + '.jpg', (x) => renderer && renderer.initTexture(x));
+      t = new T.TextureLoader().load(srcUrl(src), (x) => renderer && renderer.initTexture(x));
       t.flipY = false; t.colorSpace = T.SRGBColorSpace; t.anisotropy = V.Q.aniso;
     }
     t.wrapS = t.wrapT = T.RepeatWrapping;
     if (renderer && t.image) renderer.initTexture(t);
     return (texCache[name] = t);
   }
-  const norOf = (name) => (V.hqNor && V.hqNor[name]) || null;
+  const norOf = (src) => { const n = baseName(src); return (n && V.hqNor && V.hqNor[n]) || null; };
 
   V.beforeProbes = (r) => {
     renderer = r;
@@ -74,19 +80,29 @@
         uSGloss: { value: m.userData.glossWant || 0 } };
       m.userData.sty = { u }; V.patchSurface(m);
       S[s.key] = { ...s, m, u, tile: m.userData.tile || [1, 1], gloss0: m.userData.glossWant || 0 };
-      s.options.forEach((o) => o.tex && texOf(o.tex));                        // upload now: swaps never wait
     });
     ready = true;
-    const want = decode(location.hash);
-    Object.keys(S).forEach((k) => apply(k, want[k] || 'original', { quiet: true }));
     console.log('[style] living room ready:', Object.keys(S).join(', '));
+    whenBoth();
   };
+  // both the room and the presentation are here: upload every option texture (swaps never wait), show the first choices
+  function whenBoth() {
+    if (!ready || !design) return;
+    Object.values(S).forEach((s) => { s.options = (SURFACES.find((x) => x.key === s.key) || {}).options || s.options; s.options.forEach((o) => o.tex && texOf(o.tex)); });
+    const want = decode(location.hash), picks = design.picks || {};
+    Object.values(S).forEach((s) => {
+      const first = [want[s.key], picks[s.key], (SURFACES.find((x) => x.key === s.key) || {}).first].find((id) => id && s.options.some((o) => o.id === id));
+      apply(s.key, first || s.options[0].id, { quiet: true });
+    });
+    render(); if (typeof place === 'function') place();
+  }
 
   /* ---------------- applying a choice ---------------- */
   let recapT = 0;
   function apply(key, id, opts = {}) {
     const s = S[key]; if (!s) return null;
-    const o = s.options.find((x) => x.id === id) || s.options[0], u = s.u;
+    const o = s.options.find((x) => x.id === id) || (opts.quiet ? s.options[0] : null), u = s.u;
+    if (!o) return null;                                    // not one of this client's options: leave the surface as it is
     state[key] = o.id;
     if (o.original) u.uSOn.value = 0;
     else {
@@ -104,11 +120,13 @@
       // the floor and glass reflect the room: refresh this room's reflections a moment after the last change
       clearTimeout(recapT); recapT = setTimeout(() => V.recapture && V.recapture(['living']), 350);
       document.dispatchEvent(new CustomEvent('vstyle', { detail: { key, id: o.id, from: opts.from || 'local' } }));
+      if (design) { clearTimeout(apply.t); apply.t = setTimeout(() => fetch(RELAY + '/api/sets/' + design.code + '/picks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ picks: state }) }).catch(() => {}), 400); }
     }
     return o;
   }
   function cycle(key, d = 1) {
-    const s = S[key], i = s.options.findIndex((o) => o.id === state[key]);
+    const s = S[key]; if (!s || s.options.length < 2) return;
+    const i = s.options.findIndex((o) => o.id === state[key]);
     const o = apply(key, s.options[(i + d + s.options.length) % s.options.length].id);
     if (V.voice) V.voice.say(s.label.replace(/ \(.*/, '') + ': ' + o.name, false, 2200);
   }
@@ -131,7 +149,7 @@
       if (!m || m.transparent) continue;
       if (!inBox(h.point)) return null;
       const s = Object.values(S).find((x) => x.m.name === m.name && m.userData.sty);
-      return s ? s.key : null;
+      return s && s.options.length > 1 ? s.key : null;
     }
     return null;
   }
@@ -140,7 +158,7 @@
   const css = document.createElement('style');
   css.textContent = `
   #styleBtn{position:fixed;top:14px;right:220px;z-index:12;display:none;align-items:center;gap:7px;font:500 12.5px Jost,sans-serif;letter-spacing:.06em;color:var(--ink);background:var(--panel);border:1px solid rgba(185,144,92,.55);border-radius:999px;padding:8px 14px 8px 11px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-  #styleBtn svg{width:16px;height:16px} body.ready:not(.vr) #styleBtn{display:flex} body.styling #styleBtn{background:#B9905C;color:#2B1E16;border-color:#B9905C}
+  #styleBtn svg{width:16px;height:16px} body.ready.style-on:not(.vr) #styleBtn{display:flex} body.styling #styleBtn{background:#B9905C;color:#2B1E16;border-color:#B9905C}
   #stylePanel{position:fixed;top:0;right:0;bottom:0;width:340px;z-index:13;background:rgba(36,26,20,.9);color:#FBF8F3;border-left:1px solid rgba(185,144,92,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .28s ease}
   body.styling #stylePanel{transform:none} body.vr #stylePanel,body.vr #styleBtn{display:none!important}
   #stylePanel header{padding:18px 20px 6px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
@@ -164,7 +182,7 @@
   const btn = document.createElement('button'); btn.id = 'styleBtn'; btn.setAttribute('aria-label', 'Style the living room');
   btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20c2-1 3-3 3-5a3 3 0 1 1 3 3c-2 0-4 1-6 2z"/><path d="M10 15 20 5a2 2 0 0 0-3-3L7 12"/></svg><span>Style</span>';
   const panel = document.createElement('aside'); panel.id = 'stylePanel'; panel.setAttribute('aria-label', 'Style the living room');
-  panel.innerHTML = `<header><div><h2>Style the ${ROOM.name.toLowerCase()}</h2><p>Pick a finish: it changes in place. Click a wall, the sofa or the floor to jump to its options.</p></div><button class="x" aria-label="Close">×</button></header>
+  panel.innerHTML = `<header><div><h2>Style the ${ROOM.name.toLowerCase()}</h2><p id="styleWho">The options agreed with your designer. Click a wall, the sofa or the floor to jump to its options.</p></div><button class="x" aria-label="Close">×</button></header>
     <div id="styleGroups"></div><footer><button class="reset">As designed</button><button class="copy">Copy link</button><button class="go">Go there</button></footer>`;
   const toastEl = document.createElement('div'); toastEl.id = 'styleToast';
   // sit just left of the guide's pill (its label changes width), or under the row when there is no room
@@ -187,6 +205,7 @@
   };
   document.body ? mount() : document.addEventListener('DOMContentLoaded', mount);
   const toast = (t) => { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => toastEl.classList.remove('on'), 1800); };
+  toastSoon = (t) => setTimeout(() => toast(t), 1500);
   const open = (on) => { document.body.classList.toggle('styling', on); if (on) render(); };
   btn.onclick = (e) => { e.stopPropagation(); open(!document.body.classList.contains('styling')); };
   panel.addEventListener('click', (e) => e.stopPropagation());
@@ -201,13 +220,15 @@
   function swatch(o) {
     if (o.original) return { cls: 'orig', style: '', text: 'AS<br>BUILT' };
     if (!o.tex) return { cls: '', style: `background:${o.color}` };
-    const img = `url(assets/tex/${o.tex}.jpg)`;
+    const img = `url(${srcUrl(o.tex)})`;
     return { cls: 't', style: o.color ? `background:${o.color} ${img} center/160%;background-blend-mode:multiply` : `background-image:${img}` };
   }
   function render() {
     const g = document.getElementById('styleGroups'); if (!g || !document.body.classList.contains('styling')) return;
     g.innerHTML = '';
+    const who = document.getElementById('styleWho'); if (who && design) who.textContent = (design.client ? design.client + ': ' : '') + 'the options agreed with your designer. Click a wall, the sofa or the floor to jump to its options.';
     Object.values(S).forEach((s) => {
+      if (s.options.length < 2) return;                      // nothing to choose on this surface
       const sel = s.options.find((o) => o.id === state[s.key]) || s.options[0];
       const d = document.createElement('section'); d.className = 'sgrp'; d.id = 'sg-' + s.key;
       d.innerHTML = `<h3>${s.label}<span>${sel.name}</span></h3>`;
@@ -272,9 +293,10 @@
     apply(cmd.key, cmd.id); return true;
   }
 
-  V.style = { room: ROOM, surfaces: S, state, apply, cycle, parse, run, focus, encode, decode,
+  if (qs.get('design')) loadSet(qs.get('design'));
+  V.style = { room: ROOM, surfaces: S, state, apply, cycle, parse, run, focus, encode, decode, loadSet, get code() { return design && design.code; },
     // for the voice guide: what can be changed, and what a surface currently is
-    catalogue: () => Object.values(S).map((s) => ({ surface: s.key, label: s.label, current: (s.options.find((o) => o.id === state[s.key]) || {}).name, options: s.options.map((o) => o.name) })),
+    catalogue: () => Object.values(S).filter((s) => s.options.length > 1).map((s) => ({ surface: s.key, label: s.label, current: (s.options.find((o) => o.id === state[s.key]) || {}).name, options: s.options.map((o) => o.name) })),
     describe: (matName, point) => { const s = Object.values(S).find((x) => x.m.name === matName); if (!s || !inBox(point) || state[s.key] === 'original') return null; return (s.options.find((o) => o.id === state[s.key]) || {}).name; },
   };
 })();

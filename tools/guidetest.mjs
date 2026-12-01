@@ -14,7 +14,10 @@ const open = async (q) => {
   return p;
 };
 let bad = 0; const check = (ok, what, info) => { if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', what, info === undefined ? '' : JSON.stringify(info)); };
-const client = await open('client=4821'), guide = await open('guide=4821');
+const RELAY = 'http://127.0.0.1:8091', J = { 'content-type': 'application/json' };
+const set = await (await fetch(RELAY + '/api/sets', { method: 'POST', headers: J, body: JSON.stringify({ client: 'Guided test' }) })).json();
+await fetch(RELAY + '/api/sets/' + set.code, { method: 'PUT', headers: J, body: JSON.stringify({ client: 'Guided test', surfaces: { walls: { items: ['sage'] } } }) });
+const client = await open('client=4821'), guide = await open('guide=4821&design=' + set.code);
 await guide.waitForTimeout(2500);
 check(await guide.evaluate(() => document.getElementById('guideBar').textContent.includes('their view')), 'paired');
 // teleport
@@ -43,8 +46,9 @@ check(await client.evaluate(() => V.mood) === 'night', 'evening reaches the clie
 const before = await st(); await client.keyboard.down('KeyW'); await client.waitForTimeout(800); await client.keyboard.up('KeyW');
 const after = await st(); check(Math.hypot(after.x - before.x, after.y - before.y) < .01, 'client keys do nothing', { before, after });
 // the guide restyles the living room -> the client's room changes too
-await guide.evaluate(() => V.style && V.style.apply('walls', 'sage')); await guide.waitForTimeout(800);
+await guide.waitForFunction(() => V.style && V.style.code, null, { timeout: 20000 }); await guide.evaluate(() => V.style.apply('walls', 'sage')); await guide.waitForTimeout(1500);
 check(await client.evaluate(() => V.style && V.style.state.walls) === 'sage', 'styling reaches the client');
 await client.screenshot({ path: out + 'guided_client.png' }); await guide.screenshot({ path: out + 'guided_guide.png' });
+await fetch(RELAY + '/api/sets/' + set.code, { method: 'DELETE' });
 console.log('guided checks bad', bad);
 await browser.close();
