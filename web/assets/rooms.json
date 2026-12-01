@@ -1,0 +1,229 @@
+{
+ "_note": "x = size along the plan x axis, y = along the plan y axis. source \"model\" = from the plan the 3D model was built with, replace with the exact dimension when known.",
+ "rooms": [
+  {
+   "name": "Living",
+   "spot": "Living",
+   "lv": 1,
+   "rect": [
+    7.029,
+    10.54,
+    11.934,
+    15.219
+   ],
+   "x": "16'-6\"",
+   "y": "15'-11\"",
+   "source": "brochure"
+  },
+  {
+   "name": "Dining",
+   "spot": "Dining",
+   "lv": 1,
+   "rect": [
+    5.956,
+    6.399,
+    11.934,
+    10.54
+   ],
+   "x": "16'-6\"",
+   "y": "14'-2\"",
+   "source": "brochure"
+  },
+  {
+   "name": "Drawing room",
+   "spot": "Drawing room",
+   "lv": 1,
+   "rect": [
+    7.072,
+    2.424,
+    10.486,
+    6.184
+   ],
+   "x": "11'-2\"",
+   "y": "12'-4\"",
+   "source": "model"
+  },
+  {
+   "name": "Guest bedroom",
+   "spot": "Guest bedroom",
+   "lv": 1,
+   "rect": [
+    2.965,
+    10.668,
+    6.909,
+    15.219
+   ],
+   "x": "12'-11\"",
+   "y": "14'-11\"",
+   "source": "model"
+  },
+  {
+   "name": "Kitchen",
+   "spot": "Kitchen",
+   "lv": 1,
+   "rect": [
+    2.951,
+    2.424,
+    6.909,
+    6.184
+   ],
+   "x": "13'-0\"",
+   "y": "12'-4\"",
+   "source": "model"
+  },
+  {
+   "name": "Family lounge",
+   "spot": "Family lounge",
+   "lv": 2,
+   "rect": [
+    6.07,
+    6.304,
+    11.934,
+    10.507
+   ],
+   "x": "19'-3\"",
+   "y": "13'-9\"",
+   "source": "model"
+  },
+  {
+   "name": "Master bedroom",
+   "spot": "Master bedroom",
+   "lv": 2,
+   "rect": [
+    3.809,
+    10.627,
+    10.057,
+    15.219
+   ],
+   "x": "20'-6\"",
+   "y": "15'-1\"",
+   "source": "model"
+  },
+  {
+   "name": "Master balcony",
+   "spot": "Master balcony",
+   "lv": 2,
+   "rect": [
+    10.177,
+    10.627,
+    12.103,
+    15.219
+   ],
+   "x": "6'-4\"",
+   "y": "15'-1\"",
+   "source": "model"
+  },
+  {
+   "name": "Bedroom 2",
+   "spot": "Bedroom 2",
+   "lv": 2,
+   "rect": [
+    3.094,
+    2.424,
+    8.34,
+    6.184
+   ],
+   "x": "17'-3\"",
+   "y": "12'-4\"",
+   "source": "model"
+  },
+  {
+   "name": "Bedroom 2 balcony",
+   "spot": null,
+   "lv": 2,
+   "rect": [
+    10.177,
+    2.424,
+    12.103,
+    6.184
+   ],
+   "x": "6'-4\"",
+   "y": "12'-4\"",
+   "source": "model"
+  },
+  {
+   "name": "Pooja room",
+   "spot": "Pooja room",
+   "lv": 2,
+   "rect": [
+    8.46,
+    4.531,
+    10.057,
+    6.184
+   ],
+   "x": "5'-3\"",
+   "y": "5'-5\"",
+   "source": "model"
+  },
+  {
+   "name": "Upper lobby",
+   "spot": "Upper lobby",
+   "lv": 3,
+   "rect": [
+    6.07,
+    6.304,
+    8.34,
+    10.507
+   ],
+   "x": "7'-5\"",
+   "y": "13'-9\"",
+   "source": "model"
+  },
+  {
+   "name": "Bedroom 3",
+   "spot": "Bedroom 3",
+   "lv": 3,
+   "rect": [
+    3.752,
+    10.627,
+    8.34,
+    15.219
+   ],
+   "x": "15'-1\"",
+   "y": "15'-1\"",
+   "source": "model"
+  },
+  {
+   "name": "Home theatre",
+   "spot": "Home theatre",
+   "lv": 3,
+   "rect": [
+    1.188,
+    2.424,
+    8.34,
+    6.184
+   ],
+   "x": "23'-6\"",
+   "y": "12'-4\"",
+   "source": "model"
+  },
+  {
+   "name": "Terrace",
+   "spot": "Terrace",
+   "lv": 3,
+   "rect": [
+    8.46,
+    2.424,
+    12.175,
+    15.219
+   ],
+   "x": "12'-2\"",
+   "y": "42'-0\"",
+   "source": "model"
+  },
+  {
+   "name": "Deck",
+   "spot": "Deck",
+   "lv": 0,
+   "rect": [
+    12.163,
+    6.647,
+    14.31,
+    11.279
+   ],
+   "x": "7'-1\"",
+   "y": "15'-2\"",
+   "source": "model"
+  }
+ ]
+}

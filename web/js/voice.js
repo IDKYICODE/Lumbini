@@ -46,6 +46,7 @@
   function matchOne(raw) {
     const t = ' ' + norm(raw) + ' ', spots = (V.layout && V.layout.spots) || [];
     if (!t.trim()) return null;
+    if (V.dims && /how (big|large)|dimension|measure|\bsize\b|square f|sq\.? ?f|carpet area|\barea\b/i.test(raw)) return { kind: 'dims', name: 'Room size' };
     const st = V.style && V.guided !== 'client' && V.style.parse(raw);       // styling first: "living room walls sage" is not a trip to the living room
     if (st) return { kind: 'style', cmd: st, name: st.reset ? 'As designed' : st.label.replace(/ \(.*/, '') + ': ' + st.name };
     // rooms first ("master balcony" must not read as a floor or an action), longest alias wins
@@ -73,6 +74,7 @@
   function run(m) {
     const n = V.nav; if (!n || !m) return;
     if (m.kind === 'style') return V.style.run(m.cmd);
+    if (m.kind === 'dims') { const d = V.dims.show(); if (d) say(d.room + ': ' + d.size.replace('by', '×') + (d.exact ? '' : ' (approx.)'), false, 4000); return; }
     if (m.kind === 'room') return n.go(m.i);
     if (m.kind === 'floor') {
       const lift = V.layout.lift;

@@ -57,7 +57,10 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
           parameters: { type: 'OBJECT', properties: {} } },
         { name: 'set_lighting', description: 'Show the villa in daylight or in the evening with the lights on.',
           parameters: { type: 'OBJECT', properties: { mood: { type: 'STRING', enum: ['day', 'evening'] } }, required: ['mood'] } },
-      ].concat(V.style ? [
+      ].concat(V.dims ? [
+        { name: 'show_room_size', description: 'Show the size of the room the visitor is standing in, drawn on the floor, and get it. Call it whenever they ask how big a room is, its dimensions, area or square feet. Say the size in feet and inches and the area in square feet; if exact is false, say it is approximate.',
+          parameters: { type: 'OBJECT', properties: {} } },
+      ] : []).concat(V.style ? [
         { name: 'style_room', description: 'Change a finish in the ' + V.style.room.name.toLowerCase() + ' (only that room can be styled for now). Options per surface: ' +
             V.style.catalogue().map((c) => c.surface + ' (' + c.label + '): ' + c.options.join(', ')).join('; ') + '. "As designed" puts a surface back; surface "all" with "As designed" resets the room.',
           parameters: { type: 'OBJECT', properties: { surface: { type: 'STRING', enum: Object.keys(V.style.surfaces).concat(['all']) }, option: { type: 'STRING' } }, required: ['surface', 'option'] } },
@@ -146,6 +149,9 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
       if (n.levelOf(n.z) === lv) return { ok: true, note: 'already on that floor' };
       if (n.startLift) n.startLift(lv); else { n.pending = { t: 'lift', to: lv }; n.fadeDir = 1; }
       return { ok: true, riding_to: V.layout.levels[lv].name };
+    }
+    if (name === 'show_room_size' && V.dims) {
+      const d = V.dims.show(); return d ? { ok: true, ...d } : { ok: false, error: 'the visitor is not inside a room (corridor, stairs or outside)' };
     }
     if (name === 'style_room' && V.style) {
       const S = V.style.surfaces, want = String(args.option || '').toLowerCase().trim();

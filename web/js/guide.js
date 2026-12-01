@@ -60,6 +60,7 @@
     if (role === 'client') {
       if (m.t === 'jump') lastJump = m;                        // applied behind a fade in tick
       else if (m.t === 'style' && V.style) V.style.apply(m.key, m.id, { from: 'remote' });
+      else if (m.t === 'dims' && V.dims) setTimeout(() => V.dims.show({ from: 'remote', quiet: true }), 400);       // after a move has landed
       else if (m.t === 'styleAll' && V.style) Object.entries(m.state || {}).forEach(([k, id]) => V.style.apply(k, id, { from: 'remote' }));
       else if (m.t === 'mv') { n.tx = m.x; n.ty = m.y; n.tz = m.z; }
       else if (m.t === 'mood' && m.mood !== V.mood && !n.pending) { n.pending = { t: 'mood', mood: m.mood }; n.fadeDir = 1; }
@@ -79,6 +80,7 @@
       n.setPos = (x, y, z, yaw) => { setPos(x, y, z, yaw); n.jumpYaw = yaw; setTimeout(sendJump, 0); };   // after seat / room labels are set
       n.el.sceneEl.addEventListener('mood', (e) => send({ t: 'mood', mood: e.detail.mood }));
       document.addEventListener('vstyle', (e) => { if (e.detail.from !== 'remote') send({ t: 'style', key: e.detail.key, id: e.detail.id }); });
+      document.addEventListener('vdims', () => send({ t: 'dims' }));
       window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !e.repeat && document.activeElement.tagName !== 'INPUT') { theirEyes = !theirEyes; render(); } });
     } else {
       // the client only looks: no walking, buttons, taps or voice of their own
