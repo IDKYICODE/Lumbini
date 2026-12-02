@@ -60,6 +60,23 @@ check(await plain.evaluate(() => !document.body.classList.contains('style-on') &
 // 7. the phone (not this computer) cannot change the catalogue
 const deny = await fetch(R + '/api/catalog', { headers: { 'x-forwarded-for': '192.168.1.50' } });
 check(deny.status === 403, 'catalogue is admin-only from other devices', deny.status);
+// 8. the designer's path: new presentation on the board -> untick one option -> Open tour -> the tour has the Style button with those options
+await admin.click('nav.tabs button[data-tab="pres"]');
+await admin.fill('#newClient', 'Open tour test'); await admin.click('#newPres');
+await admin.waitForFunction(() => document.querySelectorAll('.opt[aria-pressed="true"]').length > 20, null, { timeout: 15000 }).catch(() => {});
+const code2 = (await admin.textContent('.hint b')).trim();
+check((await admin.$$('.opt[aria-pressed="true"]')).length > 20, 'a new presentation starts with the library ticked', (await admin.$$('.opt[aria-pressed="true"]')).length);
+const first = await admin.$('.surf:first-of-type .opt[aria-pressed="true"]'); const firstId = await first.getAttribute('data-id'); await first.click();   // untick one, without saving
+const [pop] = await Promise.all([admin.context().waitForEvent('page'), admin.click('#open')]);                                     // Open tour saves, then opens
+await pop.waitForURL(/design=/, { timeout: 30000 });
+await pop.waitForFunction(() => document.body && document.body.classList.contains('ready') && document.body.classList.contains('style-on'), null, { timeout: 180000 });
+check(await pop.evaluate(() => getComputedStyle(document.getElementById('styleBtn')).display !== 'none'), 'Open tour: the Style button is there');
+check(await pop.evaluate((id) => !V.style.surfaces.walls.options.some((o) => o.id === id), firstId), 'Open tour: the unticked option was saved before opening (not offered)', firstId);
+// nothing ticked: Open tour refuses and says why
+for (let i = 0; i < 400 && (await admin.$$('.opt[aria-pressed="true"]')).length; i++) { await (await admin.$('.opt[aria-pressed="true"]')).click(); }
+await admin.click('#open'); await admin.waitForTimeout(400);
+check(/Tick at least one/.test(await admin.textContent('#toast')), 'Open tour with nothing ticked says so', (await admin.textContent('#toast')).trim());
+await j('/api/sets/' + code2, { method: 'DELETE' });
 // clean up: the test presentation and the test library item
 await j('/api/sets/' + set.code, { method: 'DELETE' });
 await j('/api/catalog', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items: items.filter((i) => i.id !== 'test_blue_stone') }) });

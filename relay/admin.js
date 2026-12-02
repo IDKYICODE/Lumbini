@@ -119,7 +119,10 @@ function handle(req, res, okOrigin) {
       if (req.method === 'GET') return json(200, Object.values(sets()).map((s) => ({ code: s.code, client: s.client, updated: s.updated })).sort((a, b) => b.updated - a.updated));
       if (req.method === 'POST') {                          // new presentation
         const v = JSON.parse((await body(req, 2e5)).toString('utf8') || '{}'), all = sets(), cat = catalog();
-        const code = codeFor(v.client, all); all[code] = cleanSet(code, { client: v.client }, cat); save(SETS, all); return json(200, all[code]);
+        const code = codeFor(v.client, all);
+        const start = {};                                    // every library option ticked to begin with: the designer unticks what the client should not see
+        (cat.surfaces || []).forEach((sf) => { start[sf.key] = { items: cat.items.filter((i) => (i.surfaces || []).includes(sf.key)).map((i) => i.id), original: true, first: 'original' }; });
+        all[code] = cleanSet(code, { client: v.client, surfaces: start }, cat); save(SETS, all); return json(200, all[code]);
       }
     }
     m = /^\/api\/sets\/([A-Z0-9]{1,10}-\d{4})(\/picks)?$/.exec(p);

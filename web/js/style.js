@@ -31,11 +31,17 @@
   async function loadSet(code) {
     code = String(code || '').toUpperCase().trim(); if (!code) return false;
     if (design && design.code === code) return true;
-    try {
-      const r = await fetch(RELAY + '/api/sets/' + encodeURIComponent(code), { cache: 'no-store' });
-      if (!r.ok) throw new Error(r.status === 404 ? 'no presentation with code ' + code : 'relay ' + r.status);
-      design = await r.json();
-    } catch (e) { console.warn('[style]', e.message); toastSoon('Design code not found: styling is off'); return false; }
+    let err = null, got = null;
+    for (let i = 0; i < 4 && !got; i++) {                  // a dropped request or a sleeping relay must not turn styling off: try again
+      try {
+        const r = await fetch(RELAY + '/api/sets/' + encodeURIComponent(code), { cache: 'no-store' });
+        if (r.status === 404) { err = new Error('no presentation with code ' + code); break; }          // really not there: no point retrying
+        if (!r.ok) throw new Error('relay ' + r.status);
+        got = await r.json();
+      } catch (e) { err = e; console.warn('[style] try', i + 1, e.message); await new Promise((ok) => setTimeout(ok, 1200 * (i + 1))); }
+    }
+    if (!got) { toastSoon(err && /no presentation/.test(err.message) ? 'Design code not found: styling is off' : 'Could not reach the design server: reload to try again'); return false; }
+    design = got;
     SURFACES.forEach((x) => {
       const d = design.surfaces[x.key] || { items: [], original: true, first: 'original' };
       x.options = (d.original ? [{ id: 'original', name: 'As designed', original: true }] : []).concat(d.items.map(toOption));

@@ -139,7 +139,8 @@
 
 <script>
 (() => {
-  const RELAY = new URLSearchParams(location.search).get('relay') || `http://${location.hostname}:8091`;
+  const LOCAL = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
+  const RELAY = new URLSearchParams(location.search).get('relay') || (LOCAL ? `http://${location.hostname}:8091` : 'https://vana-villa-relay.onrender.com');
   const KEY = (() => { try { return sessionStorage.getItem('adminKey') || ''; } catch (_) { return ''; } })();
   const $ = (id) => document.getElementById(id);
   const api = async (path, opts = {}) => {
@@ -265,6 +266,7 @@
     renderEditor(); [...$('presList').children].forEach((b) => b.setAttribute('aria-current', b.textContent.includes(code)));
     clearInterval(liveT); liveT = setInterval(live, 2000);
   }
+  const anyTicked = () => Object.values(cur.surfaces).some((x) => x.items.length);
   function tourLink() {
     const host = location.hostname === 'localhost' || location.hostname === '127.0.0.1' ? (info.lan[0] || location.hostname) : location.hostname;
     return `${location.protocol}//${host}${location.port ? ':' + location.port : ''}/?design=${cur.code}&spot=Living`;
@@ -274,11 +276,22 @@
     e.innerHTML = `<div class="row" style="align-items:flex-start"><div><h2>${esc(cur.client || '(no name)')}</h2><div class="hint">Code <b>${cur.code}</b>. Tick the options agreed with this client; only these appear in the tour.</div></div>
       <div id="live"></div></div>
       <div class="link"><code id="link">${esc(tourLink())}</code><button class="btn" id="copy">Copy link</button><a class="btn" id="open" target="_blank" rel="noopener">Open tour</a></div>
+      ${anyTicked() ? '' : '<div class="hint" style="color:#C9542B;margin:8px 0">Nothing is ticked yet: the tour will have no Style button until at least one option is.</div>'}
       <div id="surfs"></div>
       <div class="row" style="margin-top:16px"><button class="btn bad" id="del">Delete presentation</button><span style="flex:1"></span><button class="btn main" id="save">Save</button></div>`;
-    $('open').href = `/?design=${cur.code}&spot=Living`;
+    $('open').href = tourLink();
+    $('open').onclick = async (ev) => {
+      ev.preventDefault();
+      if (!anyTicked()) return toast('Tick at least one option first: with none, the tour has no Style button');
+      const w = window.open('', '_blank');                                   // opened now (a popup blocker allows it), pointed once saved
+      const ok = await saveSet(true);
+      if (!ok) { if (w) w.close(); return; }
+      const url = tourLink().replace(/^https?:\/\/[^/]+/, location.origin);   // the tour on the same server this board is on
+      if (w) w.location.href = url; else location.href = url;
+    };
+    if (!anyTicked()) $('open').title = 'Tick at least one option first';
     $('copy').onclick = () => navigator.clipboard.writeText(tourLink()).then(() => toast('Link copied'), () => toast(tourLink()));
-    $('save').onclick = saveSet;
+    $('save').onclick = () => saveSet();
     $('del').onclick = async () => { if (!confirm('Delete the presentation for ' + (cur.client || cur.code) + '? The tour link stops working.')) return; await api('/api/sets/' + cur.code, { method: 'DELETE' }); cur = null; clearInterval(liveT); $('editor').innerHTML = '<div class="empty">Deleted.</div>'; loadList(); };
     CAT.surfaces.forEach((s) => {
       const x = cur.surfaces[s.key], all = CAT.items.filter((i) => i.surfaces.includes(s.key));
@@ -302,9 +315,9 @@
     });
     live();
   }
-  async function saveSet() {
-    try { await api('/api/sets/' + cur.code, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client: cur.client, surfaces: cur.surfaces }) }); toast('Saved: the tour shows these options now'); loadList(); }
-    catch (e) { toast('Save failed: ' + e.message); }
+  async function saveSet(quiet) {
+    try { await api('/api/sets/' + cur.code, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client: cur.client, surfaces: cur.surfaces }) }); if (quiet !== true) toast('Saved: the tour shows these options now'); loadList(); return true; }
+    catch (e) { toast('Save failed: ' + e.message); return false; }
   }
   // live: what the client has chosen in the tour right now
   async function live() {
