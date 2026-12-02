@@ -16,8 +16,8 @@
   // Options are set per client on the admin board (admin.html): open the tour with ?design=CODE and only the options
   // agreed with that client appear. Without a code the room stays as designed and the Style button is hidden.
   const SURFACES = [
-    { key: 'walls', label: 'Walls', mat: 'paint' }, { key: 'feature', label: 'TV feature wall', mat: 'walnutV' },
-    { key: 'wood', label: 'Wood finish (TV unit, shelves)', mat: 'walnut' }, { key: 'sofa', label: 'Sofa fabric', mat: 'boucle' },
+    { key: 'walls', label: 'Walls', mat: 'paint' }, { key: 'feature', label: 'TV feature wall', mat: 'walnutV', paintOver: true },
+    { key: 'wood', label: 'Wood finish (TV unit, shelves)', mat: 'walnut', paintOver: true }, { key: 'sofa', label: 'Sofa fabric', mat: 'boucle' },
     { key: 'floor', label: 'Floor', mat: 'marble' },
   ];
   SURFACES.forEach((x) => (x.options = [{ id: 'original', name: 'As designed', original: true }]));
@@ -83,7 +83,7 @@
       if (!m) { console.warn('[style] no material', s.mat); return; }
       const u = { uSMin: { value: box.min }, uSMax: { value: box.max }, uSOn: { value: 0 }, uSColor: { value: new T.Color(1, 1, 1) },
         uSMap: { value: white }, uSHasMap: { value: 0 }, uSRep: { value: new T.Vector2(1, 1) }, uSNor: { value: flat }, uSHasNor: { value: 0 },
-        uSGloss: { value: m.userData.glossWant || 0 } };
+        uSGloss: { value: m.userData.glossWant || 0 }, uSKeep: { value: 1 } };
       m.userData.sty = { u }; V.patchSurface(m);
       S[s.key] = { ...s, m, u, tile: m.userData.tile || [1, 1], gloss0: m.userData.glossWant || 0 };
     });
@@ -119,6 +119,7 @@
         u.uSRep.value.set(s.tile[0] / o.tile[0], s.tile[1] / o.tile[1]);
         const n = norOf(o.tex); u.uSNor.value = n || flat; u.uSHasNor.value = n ? 1 : 0;
       } else { u.uSHasMap.value = 0; u.uSMap.value = white; }
+      u.uSKeep.value = !o.tex && s.paintOver ? 0 : 1;      // a plain colour on a wood surface is paint over it, not a tint of the grain (olive x brown = brown)
       u.uSGloss.value = o.gloss != null ? o.gloss : s.gloss0;
     }
     if (!opts.quiet) {
