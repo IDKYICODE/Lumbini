@@ -101,7 +101,7 @@
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uGloss; uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbePos; uniform float uTime;' +
           (det ? '\nuniform sampler2D uDet; uniform float uRelief;' : '') +
-          (sty ? '\nuniform vec3 uSMin; uniform vec3 uSMax; uniform float uSOn; uniform vec3 uSColor; uniform sampler2D uSMap; uniform float uSHasMap; uniform vec2 uSRep; uniform sampler2D uSNor; uniform float uSHasNor; uniform float uSGloss;' : ''))
+          (sty ? '\nuniform vec3 uSMin; uniform vec3 uSMax; uniform float uSOn; uniform vec3 uSColor; uniform sampler2D uSMap; uniform float uSHasMap; uniform vec2 uSRep; uniform sampler2D uSNor; uniform float uSHasNor; uniform float uSGloss; uniform float uSKeep;' : ''))
         .replace('#include <map_fragment>', `#include <map_fragment>
   float inS = 0.0;
 #ifdef USE_STYLE
@@ -109,7 +109,7 @@
     inS = 1.0;
     vec3 sc = uSColor;
     if (uSHasMap > 0.5) sc *= texture2D(uSMap, vMapUv * uSRep).rgb;
-    else sc *= diffuseColor.rgb / max(diffuse, vec3(1e-3));        // re-tint: keep the surface's own texture (plaster, grain)
+    else sc *= mix(vec3(0.37), diffuseColor.rgb / max(diffuse, vec3(1e-3)), uSKeep);   // re-tint keeps the surface's own texture (plaster); flat (uSKeep 0) paints over wood at the same brightness plaster has
     diffuseColor.rgb = sc;
   }
 #endif`)
