@@ -1,5 +1,5 @@
 /* Voice commands: "go to the pool", "ground floor", "sit down", "evening"...
-   Push to talk: hold remote button 3 (Y), hold V on a keyboard, or tap the mic
+   Push to talk: hold remote button 3 (Y), hold X on a keyboard, or tap the mic
    pill on a phone outside the headset. Uses the browser's speech recognition (Chrome sends the audio to Google, so it
    needs a connection). V.voice.match(text) is pure and testable: it returns the action, or null. */
 (function () {
@@ -148,5 +148,5 @@
     navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {});
   }
 
-  V.voice = { supported: !!SR, match, matchOne, start, stop, cancel, run, say, primeMic, tick: hideLater };
+  V.voice = { supported: !!SR, match, matchOne, start, stop, holdStart: start, holdStop: stop, cancel, run, say, primeMic, tick: hideLater };
 })();

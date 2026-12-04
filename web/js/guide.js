@@ -89,7 +89,7 @@
       const readInput = n.readInput.bind(n);
       n.readInput = () => { readInput(); return { ix: 0, iz: 0, btn: [] }; };
       n.confirm = n.step = n.go = n.tap = n.stand = n.toggleMood = () => {};
-      if (V.voice) V.voice.start = () => {};
+      if (V.voice) V.voice.start = V.voice.holdStart = () => {};
       n.tx = n.px; n.ty = n.py; n.tz = n.z;
     }
     render();

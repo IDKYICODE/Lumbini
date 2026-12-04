@@ -1,5 +1,5 @@
 /* The voice guide: a live spoken conversation with Gemini about the villa.
-   Tap the mic pill (or press V, or remote button 3) to start talking; tap again to end. The guide knows the villa from
+   Tap the mic pill to toggle, or hold X (or remote button 3) while speaking. The guide knows the villa from
    assets/agent/villa_facts.md and assets/agent/business.md, knows which room the visitor is in, and can move them
    (go to a room, take the lift, switch day and evening). The Gemini key never reaches the browser: the relay mints a
    single-use 15-minute token (relay/server.js). If the guide cannot start, the old voice commands (voice.js) answer.
@@ -195,7 +195,7 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
       await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([CAPTURE], { type: 'application/javascript' })));
       node = new AudioWorkletNode(ac, 'cap');
     }
-    node.port.onmessage = (e) => { if (ws && ws.readyState === 1 && ready) send({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } }); };
+    node.port.onmessage = (e) => { if (ws && ws.readyState === 1 && ready && micOpen) send({ realtimeInput: { audio: { data: b64(e.data), mimeType: 'audio/pcm;rate=16000' } } }); };
     src = ac.createMediaStreamSource(mic); src.connect(node);
   }
   function stopAudio() {
@@ -231,7 +231,7 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
   setInterval(() => { if (cap && performance.now() > capHide && !active) cap.classList.remove('on'); }, 1000);
 
   // ---------------- the session ----------------
-  let ws = null, localMode = false, ready = false, active = false, lastActivity = 0, idleTimer = null, lastToggle = 0;
+  let ws = null, localMode = false, ready = false, active = false, ptt = false, holding = false, micOpen = true, lastActivity = 0, idleTimer = null, lastToggle = 0;
   const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
   const where = () => {
     const n = V.nav; if (!n) return '';
@@ -241,7 +241,9 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
   function setState(s, text) {
     document.body.classList.toggle('agent-on', s !== 'off');
     document.body.classList.toggle('agent-talking', s === 'talking');
-    const t = document.querySelector('#mic span'); if (t) t.textContent = s === 'off' ? 'Ask the guide' : s === 'connecting' ? 'Connecting…' : 'Talking · tap to end';
+    document.body.classList.toggle('agent-listening', s !== 'off' && ptt && holding);
+    const t = document.querySelector('#mic span');
+    if (t) t.textContent = s === 'off' ? 'Ask the guide' : s === 'connecting' ? 'Connecting…' : (ptt && holding) ? 'Listening…' : (ptt ? 'Hold X to talk' : 'Talking · tap to end');
     if (text && V.voice) V.voice.say(text, false, 2600);
   }
 
@@ -315,7 +317,7 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
     return localTurn(note + ' ' + said);
   }
   function listen() {
-    if (!active || busy || speaking) return;
+    if (!active || busy || speaking || (ptt && !holding)) return;
     try { rec.start(); } catch (_) { /* already listening */ }
   }
   async function startLocal() {
@@ -327,7 +329,7 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
       capUser = said; capGuide = ''; caption(); lastActivity = performance.now();
       if (r.isFinal && said) { try { rec.stop(); } catch (_) {} localAsk(said); }
     };
-    rec.onend = () => setTimeout(listen, 250);             // keep listening between turns
+    rec.onend = () => { if (!ptt || holding) setTimeout(listen, 250); };             // keep listening between turns unless push-to-talk
     rec.onerror = (e) => {
       srErr = e.error; console.warn('[agent] speech recognition:', e.error);
       if (e.error === 'not-allowed' || e.error === 'service-not-allowed') end('Microphone blocked: allow it in the address bar');
@@ -337,7 +339,7 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
     ready = true; setState('talking');
     idleTimer = setInterval(() => { if (performance.now() - lastActivity > IDLE_END && !speaking && !busy) end('Guide ended · tap to talk again'); }, 5000);
     lastActivity = performance.now();
-    busy = true; await localTurn(where() + ' The visitor just tapped to talk to you. Greet them in one short sentence and ask how you can help.');
+    if (!ptt || holding) listen();
   }
 
   async function start() {
@@ -366,8 +368,11 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
         const raw = typeof ev.data === 'string' ? ev.data : await ev.data.text();
         let m; try { m = JSON.parse(raw); } catch { return; }
         if (m.setupComplete) {
-          ready = true; setState('talking');
-          send({ clientContent: { turns: [{ role: 'user', parts: [{ text: where() + ' The visitor just tapped to talk to you. Greet them in one short sentence and ask how you can help.' }] }], turnComplete: true } });
+          ready = true;
+          if (ptt && !holding) micOpen = false;
+          const ctx = where();
+          if (ctx) send({ clientContent: { turns: [{ role: 'user', parts: [{ text: ctx }] }], turnComplete: false } });
+          setState('talking');
           return;
         }
         if (m.toolCall) {
@@ -389,13 +394,14 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
       idleTimer = setInterval(() => { if (performance.now() - lastActivity > IDLE_END && !playing.length) end('Guide ended · tap to talk again'); }, 5000);
     } catch (e) {
       console.warn('[agent] could not start:', e.message || e);
+      const shouldStart = !ptt || holding;
       end('');
       V.agent.ok = false;                                   // fall back to the old commands for this visit
-      if (V.voice && V.voice._fallbackStart) V.voice._fallbackStart();
+      if (shouldStart && V.voice && V.voice._fallbackStart) V.voice._fallbackStart();
     }
   }
   function end(msg) {
-    active = false; ready = false;
+    active = false; ready = false; ptt = false; holding = false; micOpen = true;
     clearInterval(idleTimer); idleTimer = null;
     try { ws && ws.close(1000); } catch (_) {}
     if (rec) { rec.onend = null; try { rec.abort(); } catch (_) {} rec = null; }
@@ -406,7 +412,31 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
   function toggle() {
     const now = performance.now(); if (now - lastToggle < 600) return;     // a held key repeats: one press, one toggle
     lastToggle = now;
-    active ? end('') : start();
+    if (active) end('');
+    else { ptt = false; holding = false; micOpen = true; start(); }
+  }
+  function holdStart() {
+    if (!V.agent.ok) { if (V.voice && V.voice._fallbackStart) V.voice._fallbackStart(); return; }
+    if (holding) return;
+    ptt = true; holding = true; micOpen = true; lastActivity = performance.now();
+    if (document.body.classList.contains('vr') && V.voice) V.voice.say('Listening…', true);
+    if (!active) { start(); return; }
+    flush();
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    speaking = false; capGuide = '';
+    if (localMode) listen();
+    setState(ready ? 'talking' : 'connecting');
+  }
+  function holdStop() {
+    if (!V.agent.ok) { if (V.voice) V.voice.stop(); return; }
+    if (!holding) return;
+    holding = false; micOpen = false; lastActivity = performance.now();
+    if (document.body.classList.contains('vr') && V.voice && !capUser && !capGuide) V.voice.say('', false, 0);
+    if (ready) {
+      if (localMode && rec) { try { rec.stop(); } catch (_) {} }
+      else if (ws && ws.readyState === 1) send({ realtimeInput: { audioStreamEnd: true } });
+    }
+    setState(!active ? 'off' : ready ? 'talking' : 'connecting');
   }
   // tell the guide whenever the visitor arrives somewhere new
   function hookNav() {
@@ -427,6 +457,8 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
     V.voice.supported = V.voice.supported || V.agent.ok;
     V.voice.start = () => (V.agent.ok ? toggle() : sr.start());
     V.voice.stop = () => { if (!V.agent.ok) sr.stop(); };
+    V.voice.holdStart = () => holdStart();
+    V.voice.holdStop = () => holdStop();
     const lbl = () => { const t = document.querySelector('#mic span'); if (t && V.agent.ok && !active) t.textContent = 'Ask the guide'; };
     document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', lbl) : lbl();
   }
