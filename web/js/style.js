@@ -4,8 +4,9 @@
    colour / texture / relief / gloss from uniforms, outside it keeps the original - so a wall or floor that runs on
    into the dining room changes only up to the room's edge. Every swap is a uniform change (no shader rebuild), and
    all option textures are uploaded to the GPU at start, so swaps are instant.
-   Laptop: the Style pill opens the panel; click a wall / sofa / floor to jump to it. Headset: look at a surface and
-   press button 0 (or Enter) to step through its options. The design is kept in the link (#style=...). */
+   Laptop: the Style pill opens the panel; click a wall / sofa / floor to jump to it. Headset: page buttons cannot be
+   seen in stereo, so look at a surface (or the paintbrush badge) and press button 0 (or Enter): a swatch picker opens
+   in the room itself. The design is kept in the link (#style=...). */
 (function () {
   const T = AFRAME.THREE, V = (window.V = window.V || {});
 
@@ -16,9 +17,9 @@
   // Options are set per client on the admin board (admin.html): open the tour with ?design=CODE and only the options
   // agreed with that client appear. Without a code the room stays as designed and the Style button is hidden.
   const SURFACES = [
-    { key: 'walls', label: 'Walls', mat: 'paint' }, { key: 'feature', label: 'TV feature wall', mat: 'walnutV', paintOver: true },
-    { key: 'wood', label: 'Wood finish (TV unit, shelves)', mat: 'walnut', paintOver: true }, { key: 'sofa', label: 'Sofa fabric', mat: 'boucle' },
-    { key: 'floor', label: 'Floor', mat: 'marble' },
+    { key: 'walls', label: 'Walls', short: 'Walls', mat: 'paint' }, { key: 'feature', label: 'TV feature wall', short: 'TV wall', mat: 'walnutV', paintOver: true },
+    { key: 'wood', label: 'Wood finish (TV unit, shelves)', short: 'Wood', mat: 'walnut', paintOver: true }, { key: 'sofa', label: 'Sofa fabric', short: 'Sofa', mat: 'boucle' },
+    { key: 'floor', label: 'Floor', short: 'Floor', mat: 'marble' },
   ];
   SURFACES.forEach((x) => (x.options = [{ id: 'original', name: 'As designed', original: true }]));
   const qs = new URLSearchParams(location.search);
@@ -71,7 +72,7 @@
     }
     t.wrapS = t.wrapT = T.RepeatWrapping;
     if (renderer && t.image) renderer.initTexture(t);
-    return (texCache[name] = t);
+    return (texCache[src] = t);
   }
   const norOf = (src) => { const n = baseName(src); return (n && V.hqNor && V.hqNor[n]) || null; };
 
@@ -130,12 +131,6 @@
       if (design) { clearTimeout(apply.t); apply.t = setTimeout(() => fetch(RELAY + '/api/sets/' + design.code + '/picks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ picks: state }) }).catch(() => {}), 400); }
     }
     return o;
-  }
-  function cycle(key, d = 1) {
-    const s = S[key]; if (!s || s.options.length < 2) return;
-    const i = s.options.findIndex((o) => o.id === state[key]);
-    const o = apply(key, s.options[(i + d + s.options.length) % s.options.length].id);
-    if (V.voice) V.voice.say(s.label.replace(/ \(.*/, '') + ': ' + o.name, false, 2200);
   }
   const encode = () => Object.entries(state).filter(([, v]) => v !== 'original').map(([k, v]) => k + '.' + v).join(',');
   function decode(h) {
@@ -255,6 +250,176 @@
     el.classList.add('hot'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => el.classList.remove('hot'), 1400);
   }
 
+  /* ---------------- headset dashboard: a floating swatch board in VR ---------------- */
+  // Accessible from anywhere in VR via the waist dock (minimap.js), or in the living room via the paintbrush badge
+  // or looking at any styled surface. Surface tabs on top, color/material tiles below (paged if > 10), actions at bottom.
+  let picker = null;                                        // { group, key, page, x, y, z }
+  const choosable = () => Object.values(S).filter((s) => s.options.length > 1);
+  const available = () => V.guided !== 'client' && choosable().length > 0;
+  const inRoom = () => {
+    const n = V.nav;
+    return !!(n && n.px >= ROOM.x0 - .35 && n.px <= ROOM.x1 + .35 && n.py >= ROOM.y0 - .35 && n.py <= ROOM.y1 + .35 && n.levelOf(n.z) === n.levelOf(ROOM.z0));
+  };
+  const imgs = {};
+  function withImg(src, fn) {
+    const i = imgs[src] || (imgs[src] = Object.assign(new Image(), { crossOrigin: 'anonymous', src: srcUrl(src) }));
+    if (i.complete && i.naturalWidth) fn(i); else i.addEventListener('load', () => fn(i), { once: true });
+  }
+  function plate(w, h, userData, draw) {                     // a flat canvas-drawn rectangle, w x h metres
+    const c = document.createElement('canvas'); c.width = Math.round(w * 1200); c.height = Math.round(h * 1200);
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
+    draw(c.getContext('2d'), c.width, c.height, () => (tex.needsUpdate = true));
+    const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+    m.renderOrder = userData.kind === 'board' ? 990 : 991; m.userData = userData; return m;      // drawn over walls and furniture
+  }
+  function box2d(x, w, h, r, fill, stroke, lw = 6) {
+    x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, r); x.fillStyle = fill; x.fill();
+    if (stroke) { x.lineWidth = lw; x.strokeStyle = stroke; x.stroke(); }
+  }
+  function words(x, text, cx, cy, size, color, max, align = 'center', weight = 500) {
+    x.fillStyle = color; x.font = `${weight} ${size}px Jost, Helvetica, Arial, sans-serif`; x.textAlign = align; x.textBaseline = 'middle'; x.fillText(text, cx, cy, max);
+  }
+  const button = (w, h, text, on, userData, opts = {}) => plate(w, h, userData, (x, W, H) => {
+    box2d(x, W, H, H / 2 - 4, on ? '#B9905C' : (opts.fill || 'rgba(68,50,39,.96)'), opts.stroke || 'rgba(185,144,92,.85)');
+    words(x, text, W / 2, H / 2 + 2, opts.size || 34, on ? '#2B1E16' : (opts.ink || '#FBF8F3'), W - 24);
+  });
+  const tabButton = (k, on) => plate(.18, .072, { kind: 'tab', key: k.key }, (x, W, H) => {
+    const cur = (k.options.find((o) => o.id === state[k.key]) || k.options[0]) || {};
+    box2d(x, W, H, H / 2 - 4, on ? '#B9905C' : 'rgba(64,48,37,.96)', on ? '#FBF8F3' : 'rgba(185,144,92,.75)');
+    const cx = 34, cy = H / 2, r = 11;
+    x.beginPath(); x.arc(cx, cy, r, 0, 7);
+    if (cur.original) { x.strokeStyle = on ? 'rgba(43,30,22,.5)' : 'rgba(217,196,164,.55)'; x.lineWidth = 3; x.stroke(); }
+    else { x.fillStyle = cur.color || '#D9C4A4'; x.fill(); x.strokeStyle = on ? '#2B1E16' : '#FBF8F3'; x.lineWidth = 2.5; x.stroke(); }
+    words(x, k.short, W / 2 + 10, H / 2 + 2, 32, on ? '#2B1E16' : '#FBF8F3', W - 56, 'center', 600);
+  });
+  const tile = (key, o, on) => plate(.18, .2, { kind: 'option', key, id: o.id }, (x, W, H, done) => {
+    box2d(x, W, H, 22, on ? '#B9905C' : 'rgba(60,44,34,.96)', on ? '#FBF8F3' : 'rgba(185,144,92,.35)');
+    const x0 = 20, y0 = 16, w = W - 40, h = H - 76, cx = W / 2, cy = y0 + h / 2;
+    words(x, o.name, W / 2, H - 30, 28, on ? '#2B1E16' : '#FBF8F3', W - 20, 'center', on ? 600 : 500);
+    if (o.original) {
+      x.save(); x.beginPath(); x.roundRect(x0, y0, w, h, 14); x.clip();
+      x.fillStyle = '#3a2c22'; x.fillRect(x0, y0, w, h);
+      x.strokeStyle = '#4c3b2f'; x.lineWidth = 10;
+      for (let k = -h; k < w + h; k += 24) { x.beginPath(); x.moveTo(x0 + k, y0); x.lineTo(x0 + k + h, y0 + h); x.stroke(); }
+      words(x, 'AS BUILT', cx, cy, 28, '#D9C4A4', w); x.restore();
+    } else if (!o.tex) {
+      const rad = Math.min(w, h) * .42;
+      x.beginPath(); x.arc(cx, cy, rad, 0, 7); x.fillStyle = o.color || '#ffffff'; x.fill();
+      x.lineWidth = on ? 5 : 3; x.strokeStyle = on ? '#2B1E16' : 'rgba(255,255,255,.35)'; x.stroke();
+    } else {
+      x.save(); x.beginPath(); x.roundRect(x0, y0, w, h, 14); x.clip();
+      x.fillStyle = o.color || '#8a7a68'; x.fillRect(x0, y0, w, h); x.restore();
+      withImg(o.tex, (img) => {
+        x.save(); x.beginPath(); x.roundRect(x0, y0, w, h, 14); x.clip();
+        x.drawImage(img, x0 - w * .3, y0 - h * .3, w * 1.6, w * 1.6);
+        if (o.color) { x.globalCompositeOperation = 'multiply'; x.fillStyle = o.color; x.fillRect(x0, y0, w, h); }
+        x.restore(); done();
+      });
+    }
+    if (on) {
+      x.fillStyle = '#2B1E16'; x.beginPath(); x.arc(W - 28, 28, 16, 0, 7); x.fill();
+      x.strokeStyle = '#FBF8F3'; x.lineWidth = 4; x.lineCap = x.lineJoin = 'round';
+      x.beginPath(); x.moveTo(W - 35, 28); x.lineTo(W - 30, 34); x.lineTo(W - 21, 22); x.stroke();
+    }
+  });
+  function drawPicker() {
+    const g = picker.group, keys = choosable(), s = S[picker.key];
+    g.children.slice().forEach((m) => { g.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); });
+    const COLS = 5, PER_PAGE = 10, DX = .19, DY = .215;
+    const pages = Math.max(1, Math.ceil(s.options.length / PER_PAGE));
+    picker.page = Math.max(0, Math.min(pages - 1, picker.page || 0));
+    const slice = s.options.slice(picker.page * PER_PAGE, (picker.page + 1) * PER_PAGE);
+    const rows = Math.max(1, Math.ceil(slice.length / COLS));
+    const gridTop = -.03, pageY = pages > 1 ? gridTop - rows * DY - .042 : null;
+    const footerY = pages > 1 ? pageY - .085 : gridTop - rows * DY - .095;
+    const top = .165, bottom = rows === 2 && pages === 1 ? -.65 : footerY - .07;
+    const board = plate(1.01, top - bottom, { kind: 'board' }, (x, W, H) => box2d(x, W, H, 42, 'rgba(32,22,16,.93)', 'rgba(185,144,92,.65)'));
+    board.position.set(0, (top + bottom) / 2, -.004); g.add(board);
+    const curOpt = s.options.find((o) => o.id === state[s.key]) || s.options[0];
+    const hdr = plate(.94, .068, { kind: 'hdr' }, (x, W, H) => {
+      words(x, `${ROOM.name}${design && design.client ? ' · ' + design.client : ''}`, 12, H / 2, 31, '#FBF8F3', W * .52, 'left', 600);
+      words(x, `${s.short}: ${curOpt ? curOpt.name : 'As designed'}`, W - 12, H / 2, 29, '#F1D7AE', W * .45, 'right', 500);
+    });
+    hdr.position.set(0, .108, 0); g.add(hdr);
+    const add = (m, x, y) => { m.position.set(x, y, 0); g.add(m); };
+    keys.forEach((k, i) => add(tabButton(k, k.key === picker.key), (i - (keys.length - 1) / 2) * DX, .02));
+    slice.forEach((o, i) => add(tile(s.key, o, o.id === state[s.key]), (i % COLS - (COLS - 1) / 2) * DX, gridTop - DY / 2 - Math.floor(i / COLS) * DY));
+    if (pages > 1) {
+      if (picker.page > 0) add(button(.18, .064, '‹ Prev', false, { kind: 'page', dir: -1 }, { size: 30 }), -.22, pageY);
+      const pg = plate(.18, .056, { kind: 'hdr' }, (x, W, H) => words(x, `${picker.page + 1} / ${pages}`, W / 2, H / 2, 30, '#D9C4A4', W));
+      add(pg, 0, pageY);
+      if (picker.page < pages - 1) add(button(.18, .064, 'Next ›', false, { kind: 'page', dir: 1 }, { size: 30 }), .22, pageY);
+    }
+    const acts = [];
+    if (!inRoom()) acts.push({ w: .26, label: 'Go to room', ud: { kind: 'go' }, on: true });
+    const anyCustom = Object.values(S).some((x) => state[x.key] && state[x.key] !== 'original');
+    acts.push({ w: .26, label: 'As designed', ud: { kind: 'reset' }, on: false, ink: anyCustom ? '#FBF8F3' : '#9c8b76' });
+    acts.push({ w: .24, label: 'Close', ud: { kind: 'close' }, on: false });
+    const gap = .03, totW = acts.reduce((a, b) => a + b.w, 0) + gap * (acts.length - 1);
+    let ax = -totW / 2;
+    acts.forEach((a) => { add(button(a.w, .072, a.label, a.on, a.ud, { size: 32, ink: a.ink }), ax + a.w / 2, footerY); ax += a.w + gap; });
+    g.updateMatrixWorld(true);                              // so the gaze can hit the new controls this very frame
+  }
+  function closePicker() {
+    const n = V.nav; if (!picker) return;
+    picker.group.children.forEach((m) => { m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); });
+    picker.group.removeFromParent(); picker = null; n.modal = n.target = null; n._vis = 1;    // rings and badges come back at once
+  }
+  function pageForCurrent(key) {
+    const s = S[key]; if (!s) return 0;
+    const idx = s.options.findIndex((o) => o.id === state[key]);
+    return idx >= 0 ? Math.floor(idx / 10) : 0;
+  }
+  function openPicker(key) {
+    const n = V.nav, sc = document.querySelector('a-scene'), keys = choosable();
+    if (picker || !keys.length || n.fadeDir !== 0 || n.liftSeq || V.guided === 'client') return;
+    const eye = new T.Vector3(), dir = new T.Vector3();
+    sc.camera.getWorldPosition(eye); sc.camera.getWorldDirection(dir); dir.y = 0;
+    if (dir.lengthSq() < 1e-4) dir.set(0, 0, -1); else dir.normalize();
+    const g = new T.Group(); g.userData.noProbe = true; g.position.copy(eye).addScaledVector(dir, 1.32); g.position.y -= .04; g.rotation.y = Math.atan2(-dir.x, -dir.z);
+    sc.object3D.add(g);
+    const startKey = keys.some((s) => s.key === key) ? key : keys[0].key;
+    picker = { group: g, key: startKey, page: pageForCurrent(startKey), x: n.px, y: n.py, z: n.z };
+    n.modal = {
+      hits: g.children,
+      confirm(t) {
+        if (!t || t.kind === 'close') closePicker();        // pressing away from the board closes it too
+        else if (t.kind === 'tab') { picker.key = t.key; picker.page = pageForCurrent(t.key); drawPicker(); }
+        else if (t.kind === 'page') { picker.page += t.dir; drawPicker(); }
+        else if (t.kind === 'option') apply(t.key, t.id);   // redrawn by the vstyle event below
+        else if (t.kind === 'reset') { Object.keys(S).forEach((k) => apply(k, 'original')); drawPicker(); }
+        else if (t.kind === 'go') { const i = V.layout.spots.findIndex((s) => s.name === ROOM.spot); closePicker(); if (i >= 0) n.go(i); }
+      },
+      look(t) {
+        if (Math.hypot(n.px - picker.x, n.py - picker.y) > .8 || Math.abs(n.z - picker.z) > .5) return closePicker();    // walked or jumped away
+        const hit = t && t.kind !== 'board' && t.kind !== 'hdr';
+        g.children.forEach((m) => m.scale.setScalar(hit && m.userData === t ? 1.08 : 1));
+      },
+    };
+    n._vis = 1; if (V.voice) V.voice.say('', false, 0);     // clear the "press to choose" message
+    drawPicker();
+  }
+  document.addEventListener('vstyle', () => picker && drawPicker());      // also when voice changes a finish
+  function brushIcon() {                                     // round badge with a paintbrush, like the seat badge
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(43,30,22,0.85)'; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill();
+    x.lineWidth = 5; x.strokeStyle = '#B9905C'; x.stroke();
+    x.strokeStyle = '#FBF8F3'; x.lineWidth = 8; x.lineCap = x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(92, 34); x.lineTo(62, 66); x.stroke();
+    x.fillStyle = '#FBF8F3'; x.beginPath(); x.moveTo(56, 66); x.bezierCurveTo(38, 68, 46, 88, 30, 94); x.bezierCurveTo(52, 102, 70, 90, 64, 74); x.fill();
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+  }
+  function addBadge(sc) {                                    // in the headset: a paintbrush over the middle of the room
+    const n = V.nav, cx = (ROOM.x0 + ROOM.x1) / 2, cy = (ROOM.y0 + ROOM.y1) / 2;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: brushIcon(), transparent: true, depthWrite: false, toneMapped: false }));
+    sp.position.copy(V.B(cx, cy, ROOM.z0 + 1.3)); sp.scale.setScalar(.22); sp.userData = { t: 'act', i: n.acts.length };
+    n.markers.add(sp); n.hits.push(sp); sp.visible = false;
+    n.acts.push({ kind: 'style', sp, size: .22, label: 'Style this room', run: () => openPicker(), show: () => {
+      const d = Math.hypot(n.px - cx, n.py - cy);
+      return sc.is('vr-mode') && available() && n.levelOf(n.z) === n.levelOf(ROOM.z0) && d < 5.5 && n.sight(n.px, n.py, cx, cy, n.z);
+    } });
+  }
+
   /* ---------------- clicks (laptop) and gaze + button (headset) ---------------- */
   document.addEventListener('villa-ready', () => {}, { once: true });
   function wire() {
@@ -266,16 +431,18 @@
       if (k) focus(k);
     });
     const n = V.nav, confirm = n.confirm.bind(n);
-    n.confirm = () => {                                     // in the headset: nothing targeted + looking at a styled surface = next option
-      if (!n.target && sc.is('vr-mode') && V.guided !== 'client') { const k = surfaceAt(new T.Vector2(0, 0)); if (k) return cycle(k, 1); }
+    n.confirm = () => {                                     // in the headset: nothing targeted + looking at a styled surface = open the picker there
+      if (!n.target && !n.modal && sc.is('vr-mode') && V.guided !== 'client') { const k = surfaceAt(new T.Vector2(0, 0)); if (k) return openPicker(k); }
       return confirm();
     };
-    let hover = null;
-    sc.addEventListener('enter-vr', () => (hover = null));
+    addBadge(sc);
+    let hover = null, vrAt = 0;
+    sc.addEventListener('enter-vr', () => { hover = surfaceAt(new T.Vector2(0, 0)); vrAt = performance.now(); open(false); if (available() && V.voice) V.voice.say('Look down for Style', false, 2200); });
+    sc.addEventListener('exit-vr', closePicker);
     setInterval(() => {                                     // headset hint when the gaze lands on a styled surface
-      if (!sc.is('vr-mode') || n.target || V.guided === 'client') { hover = null; return; }
+      if (!sc.is('vr-mode') || n.target || n.modal || V.guided === 'client' || performance.now() - vrAt < 2300) { if (!sc.is('vr-mode') || n.target || n.modal) hover = null; return; }
       const k = surfaceAt(new T.Vector2(0, 0));
-      if (k && k !== hover && V.voice) V.voice.say(S[k].label.replace(/ \(.*/, '') + ' · press to change', false, 1800);
+      if (k && k !== hover && V.voice) V.voice.say(S[k].short + ' · press to choose', false, 1800);
       hover = k;
     }, 400);
   }
@@ -301,7 +468,7 @@
   }
 
   if (qs.get('design')) loadSet(qs.get('design'));
-  V.style = { room: ROOM, surfaces: S, state, apply, cycle, parse, run, focus, encode, decode, loadSet, get code() { return design && design.code; },
+  V.style = { room: ROOM, surfaces: S, state, apply, parse, run, focus, encode, decode, loadSet, openPicker, available, get code() { return design && design.code; },
     // for the voice guide: what can be changed, and what a surface currently is
     catalogue: () => Object.values(S).filter((s) => s.options.length > 1).map((s) => ({ surface: s.key, label: s.label, current: (s.options.find((o) => o.id === state[s.key]) || {}).name, options: s.options.map((o) => o.name) })),
     describe: (matName, point) => { const s = Object.values(S).find((x) => x.m.name === matName); if (!s || !inBox(point) || state[s.key] === 'original') return null; return (s.options.find((o) => o.id === state[s.key]) || {}).name; },

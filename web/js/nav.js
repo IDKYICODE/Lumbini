@@ -66,11 +66,20 @@
       });
       window.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.code === 'KeyV' && V.voice) V.voice.stop(); });
       window.addEventListener('blur', () => (this.keys = {}));
-      window.addEventListener('click', (e) => { if (this.ready && this.el.sceneEl.is('vr-mode') && !e.target.closest('#hud')) this.confirm(); });
+      // in VR mode, only a clean tap/click confirms; dragging to look around must not select whatever you hovered over
+      let vrDown = null, vrDragAt = 0, vrEnterAt = 0;
+      window.addEventListener('pointerdown', (e) => { vrDown = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
+      window.addEventListener('pointermove', (e) => { if (vrDown && e.pointerId === vrDown.id && Math.hypot(e.clientX - vrDown.x, e.clientY - vrDown.y) > 8) vrDragAt = performance.now(); });
+      window.addEventListener('pointerup', (e) => { if (vrDown && e.pointerId === vrDown.id) { if (Math.hypot(e.clientX - vrDown.x, e.clientY - vrDown.y) > 8 || performance.now() - vrDown.t > 400) vrDragAt = performance.now(); vrDown = null; } });
+      window.addEventListener('click', (e) => {
+        if (!this.ready || !this.el.sceneEl.is('vr-mode') || e.target.closest('#hud, .a-enter-vr')) return;
+        if (performance.now() - vrDragAt < 250 || performance.now() - vrEnterAt < 500) return;
+        this.confirm();
+      });
       this.touchUI = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || /[?&]touch/.test(location.search);
       if (this.touchUI) document.body.classList.add('touch');
       const sceneEl = this.el.sceneEl;
-      sceneEl.addEventListener('enter-vr', () => document.body.classList.add('vr'));
+      sceneEl.addEventListener('enter-vr', () => { vrEnterAt = performance.now(); document.body.classList.add('vr'); });
       sceneEl.addEventListener('exit-vr', () => document.body.classList.remove('vr'));
       sceneEl.addEventListener('villa-ready', () => this.setup(), { once: true });
       V.nav = this;
@@ -268,10 +277,12 @@
       this._ray.setFromCamera(this._ndc, this._ray.camera); this._ray.far = 30;
       for (const h of this._ray.intersectObjects(this.hits, false)) { if (this.visibleHit(h.object.userData)) { this.activate(h.object.userData); return; } }
     },
-    confirm() { if (this.target) this.activate(this.target); else if (this.seated) this.stand(); },
+    // this.modal (the headset style picker) takes over the button and the gaze while it is open: { hits, confirm, look }
+    confirm() { if (this.modal) this.modal.confirm(this.target); else if (this.target) this.activate(this.target); else if (this.seated) this.stand(); },
     activate(ud) {
       if (ud.t === 'spot') return this.go(ud.i);
       const a = this.acts[ud.i];
+      if (a.run) return a.run();
       if (a.kind === 'lift') this.startLift(a.to);
       if (a.kind === 'seat' && !this.pending) { this.pending = { t: 'sit', s: a.s }; this.fadeDir = 1; }
     },
@@ -560,9 +571,10 @@
         this._vis = 0; const lv = this.levelOf(this.z);
         this.spots.forEach((g) => {
           const s = g.userData.s, d = Math.hypot(this.px - s.x, this.py - s.y);
-          g.visible = !this.seated && s.lv === lv && d > 1 && d < 16 && this.sight(this.px, this.py, s.x, s.y, this.z);
+          g.visible = !this.modal && !this.seated && s.lv === lv && d > 1 && d < 16 && this.sight(this.px, this.py, s.x, s.y, this.z);
         });
         this.acts.forEach((a) => {
+          if (this.modal || a.show) { a.sp.visible = !this.modal && a.show(); return; }
           if (a.kind === 'seat') {                       // nearby, same floor, in sight of the open floor in front of it
             const s = a.s, d = Math.hypot(this.px - s.x, this.py - s.y);
             a.sp.visible = !this.seated && a.lv === lv && d > .5 && d < 5 && this.sight(this.px, this.py, s.x + s.fx * .6, s.y + s.fy * .6, this.z);
@@ -574,8 +586,10 @@
       // gaze picking
       cam.getWorldPosition(this._o); cam.getWorldQuaternion(this._q); this._f.set(0, 0, -1).applyQuaternion(this._q);
       this._ray.set(this._o, this._f); this._ray.far = 18; let tgt = null;
-      if (this.fadeDir === 0) for (const h of this._ray.intersectObjects(this.hits, false)) { if (this.visibleHit(h.object.userData)) { tgt = h.object.userData; this.targetPoint.copy(h.point); break; } }
+      const m = this.modal;
+      if (this.fadeDir === 0) for (const h of this._ray.intersectObjects(m ? m.hits : this.hits, false)) { if (m || this.visibleHit(h.object.userData)) { tgt = h.object.userData; this.targetPoint.copy(h.point); break; } }
       this.target = tgt;
+      if (m) m.look(tgt);
       const tt = time / 1000;
       this.spots.forEach((g, i) => {
         const u = g.userData, on = tgt && tgt.t === 'spot' && tgt.i === i;

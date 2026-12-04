@@ -25,6 +25,7 @@ VR on a phone needs HTTPS: upload `web/` to any static HTTPS host (Render, Verce
 | Remote B / R1, N, PageDown, volume up | next room (guided tour) |
 | Remote X / L1, P, PageUp, volume down | previous room |
 | Remote Y, L, the sun/moon button | day / evening light |
+| Headset, link with `?design=CODE`: look down for "Style room", or in living room aim at the paintbrush / surface + A / tap | style dashboard: look at a tab, finish, page, As designed, Go to room or Close + A / tap |
 | Lift badges (G / 1 / 2) beside the lift door | ride the lift to another floor |
 | Room chips at the bottom (no headset) | jump to a room |
 

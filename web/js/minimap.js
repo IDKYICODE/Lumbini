@@ -80,7 +80,7 @@
     x.fillStyle = '#B9905C'; x.strokeStyle = '#FBF8F3'; x.lineWidth = 3; x.beginPath(); x.arc(SIZE / 2, SIZE / 2, 8, 0, 7); x.fill(); x.stroke();
     x.restore();
     x.strokeStyle = 'rgba(185,144,92,.8)'; x.lineWidth = 3; x.beginPath(); x.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 3, 0, 7); x.stroke();
-    if (tex) tex.needsUpdate = true;
+    // desktop minimap only
   }
   function roomAt(px, py) {
     const lv = V.nav.levelOf(V.nav.z); let best = null, ba = 1e9;
@@ -120,43 +120,65 @@
   const mount = () => { document.body.appendChild(box); let m = false; try { m = localStorage.getItem('mapMin') === '1'; } catch (_) {} setMin(m); };
   document.body ? mount() : document.addEventListener('DOMContentLoaded', mount);
 
-  /* ---------------- in the headset: a tablet at the waist, only when you look down ---------------- */
-  let tex = null, plate = null, plateMat = null, show = 0, gazeRoom = null;
-  function makePlate(scene3) {
-    tex = new T.CanvasTexture(disp); tex.colorSpace = T.SRGBColorSpace;
-    plateMat = new T.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
-    plate = new T.Mesh(new T.CircleGeometry(.15, 64), plateMat);         // 30 cm across, about half a metre away
-    plate.renderOrder = 995; plate.visible = false; plate.userData.noProbe = true; scene3.add(plate);
-    // UVs of a circle geometry map its square to 0..1, matching the display canvas
+  /* ---------------- in the headset: look down to open the style dashboard ---------------- */
+  let show = 0, styleTex = null, styleCtx = null, stylePlate = null, styleMat = null, gazeStyle = false, styleStateKey = '';
+  function drawStyleDock(hot, custom) {
+    if (!styleCtx) return;
+    const x = styleCtx, W = 384, H = 112;
+    x.clearRect(0, 0, W, H);
+    x.fillStyle = hot ? 'rgba(185,144,92,.97)' : 'rgba(30,22,17,.92)';
+    x.beginPath(); x.roundRect(4, 4, W - 8, H - 8, 52); x.fill();
+    x.lineWidth = hot ? 6 : 4; x.strokeStyle = hot ? '#FBF8F3' : '#B9905C'; x.stroke();
+    const ink = hot ? '#2B1E16' : '#FBF8F3';
+    x.strokeStyle = ink; x.lineWidth = 7; x.lineCap = x.lineJoin = 'round';
+    x.beginPath(); x.moveTo(76, 32); x.lineTo(54, 56); x.stroke();
+    x.fillStyle = ink; x.beginPath(); x.moveTo(50, 56); x.bezierCurveTo(36, 58, 42, 74, 30, 78); x.bezierCurveTo(46, 84, 60, 76, 56, 62); x.fill();
+    x.fillStyle = ink; x.font = '600 32px Jost, Helvetica, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('Style room', 214, 58);
+    if (custom) { x.fillStyle = hot ? '#2B1E16' : '#B9905C'; x.beginPath(); x.arc(340, 56, 9, 0, 7); x.fill(); }
+    styleTex.needsUpdate = true;
+  }
+  function makeStylePlate(scene3) {
+    const c = document.createElement('canvas'); c.width = 384; c.height = 112; styleCtx = c.getContext('2d');
+    styleTex = new T.CanvasTexture(c); styleTex.colorSpace = T.SRGBColorSpace;
+    styleMat = new T.MeshBasicMaterial({ map: styleTex, transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false });
+    stylePlate = new T.Mesh(new T.PlaneGeometry(.24, .07), styleMat);
+    stylePlate.renderOrder = 996; stylePlate.visible = false; stylePlate.userData.noProbe = true; scene3.add(stylePlate);
+    drawStyleDock(false, false);
   }
   const rc = new T.Raycaster(), cp = new T.Vector3(), cq = new T.Quaternion(), fw = new T.Vector3();
   AFRAME.registerComponent('minimap', {
     tick(t, dt) {
       const n = V.nav; if (!n || !n.ready || !V.grid) return;
       const sc = this.el.sceneEl, vr = sc.is('vr-mode');
-      if (t - lastDraw > (vr && show < .01 ? 400 : 90)) { lastDraw = t; draw(); }
-      if (!plate) makePlate(sc.object3D);
+      if (!vr && t - lastDraw > 90) { lastDraw = t; draw(); }
+      if (!stylePlate) makeStylePlate(sc.object3D);
       const cam = sc.camera; cam.getWorldPosition(cp); cam.getWorldQuaternion(cq); fw.set(0, 0, -1).applyQuaternion(cq);
-      const want = vr && fw.y < -.62 ? 1 : 0;                        // looking down more than about 38 degrees
+      const hasStyle = !!(V.style && V.style.available && V.style.available());
+      const want = vr && hasStyle && !n.modal && fw.y < -.55 ? 1 : 0;   // looking down in VR (hidden while modal is open)
       show += (want - show) * Math.min(1, dt / (want ? 180 : 260));
-      plateMat.opacity = show; plate.visible = show > .02;
-      if (plate.visible) {
-        const hx = fw.x, hz = fw.z, hl = Math.hypot(hx, hz) || 1;    // in front of the body, below the eyes, facing them
-        plate.position.set(cp.x + hx / hl * .3, cp.y - .5, cp.z + hz / hl * .3);
-        plate.lookAt(cp);
-        rc.set(cp, fw); const h = rc.intersectObject(plate)[0];       // which room the gaze is on
-        const r = h && h.uv ? roomAt(...toPlan(h.uv.x * SIZE, (1 - h.uv.y) * SIZE)) : null;
-        if (r !== gazeRoom) { gazeRoom = r; if (r && V.voice) V.voice.say('Map · ' + r.name + ' · press to go', false, 1500); }
-      } else gazeRoom = null;
+      styleMat.opacity = show; stylePlate.visible = hasStyle && show > .02;
+      if (stylePlate.visible) {
+        const hx = fw.x, hz = fw.z, hl = Math.hypot(hx, hz) || 1;
+        stylePlate.position.set(cp.x + hx / hl * .44, cp.y - .39, cp.z + hz / hl * .44);
+        stylePlate.lookAt(cp);
+        rc.set(cp, fw);
+        const sh = !!rc.intersectObject(stylePlate)[0];
+        const custom = Object.values(V.style.state || {}).some((v) => v && v !== 'original');
+        const key = (sh ? '1' : '0') + (custom ? '1' : '0');
+        if (key !== styleStateKey) { styleStateKey = key; drawStyleDock(sh, custom); }
+        stylePlate.scale.setScalar(sh ? 1.08 : 1);
+        if (sh !== gazeStyle) { gazeStyle = sh; if (sh && V.voice) V.voice.say('Style room · press to open', false, 1500); }
+      } else gazeStyle = false;
     },
   });
   const add = () => document.querySelector('a-scene').setAttribute('minimap', '');
   document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', add) : add();
-  // headset: the button goes to the room you are looking at on the map (before anything else)
+  // headset: pressing while looking at the Style pill opens the style dashboard
   const hook = () => {
     if (!V.nav || !V.nav.ready) return setTimeout(hook, 300);
     const n = V.nav, confirm = n.confirm.bind(n);
-    n.confirm = () => (gazeRoom && show > .5 ? goRoom(gazeRoom) : confirm());
+    n.confirm = () => (!n.modal && show > .5 && gazeStyle && V.style && V.style.openPicker ? V.style.openPicker() : confirm());
   };
   hook();
   V.minimap = { draw, toPlan, toDisp, roomAt, canvas: disp };
