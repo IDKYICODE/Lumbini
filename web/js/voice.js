@@ -114,7 +114,8 @@
     if (mic) { x.fillStyle = '#E2604A'; x.beginPath(); x.arc(64, 64, 14, 0, 7); x.fill(); }
     x.fillStyle = '#FBF8F3'; x.font = '500 42px Jost, Helvetica, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillText(text.length > 30 ? text.slice(0, 29) + '…' : text, 404, 66);
-    pillTex.needsUpdate = true; pill.visible = document.body.classList.contains('vr');      // the page shows its own pill outside the headset hideAt = mic ? Infinity : performance.now() + ms;
+    pillTex.needsUpdate = true; pill.visible = document.body.classList.contains('vr');      // the page shows its own pill outside the headset
+    hideAt = mic ? Infinity : performance.now() + ms;
   }
   function hideLater() { if (pill && performance.now() > hideAt) pill.visible = false; const el = document.getElementById('voiceTxt'); if (el && performance.now() > hideAt) el.parentNode.classList.remove('on'); }
 
