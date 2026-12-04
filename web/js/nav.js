@@ -59,13 +59,13 @@
         if (e.code === 'KeyN' || e.code === 'PageDown' || e.key === 'MediaTrackNext' || e.code === 'MediaTrackNext') this.step(1);
         if (e.code === 'KeyP' || e.code === 'PageUp' || e.key === 'MediaTrackPrevious' || e.code === 'MediaTrackPrevious') this.step(-1);
         if (e.code === 'KeyL') this.toggleMood();
-        if (e.code === 'KeyV' && V.voice) V.voice.start();          // hold V and speak
+        if (e.code === 'KeyX' && V.voice) { if (V.voice.holdStart) V.voice.holdStart(); else V.voice.start(); }          // hold X and speak
         if (e.key === 'AudioVolumeUp') this.step(1);
         if (e.key === 'AudioVolumeDown') this.step(-1);
         if (/^Arrow|Space|PageUp|PageDown/.test(e.code)) e.preventDefault();
       });
-      window.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.code === 'KeyV' && V.voice) V.voice.stop(); });
-      window.addEventListener('blur', () => (this.keys = {}));
+      window.addEventListener('keyup', (e) => { this.keys[e.code] = false; if (e.code === 'KeyX' && V.voice) { if (V.voice.holdStop) V.voice.holdStop(); else V.voice.stop(); } });
+      window.addEventListener('blur', () => { this.keys = {}; if (V.voice && V.voice.holdStop) V.voice.holdStop(); });
       // in VR mode, only a clean tap/click confirms; dragging to look around must not select whatever you hovered over
       let vrDown = null, vrDragAt = 0, vrEnterAt = 0;
       window.addEventListener('pointerdown', (e) => { vrDown = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; });
@@ -250,10 +250,10 @@
       });
       const hint = document.getElementById('hint');
       if (hint && this.touchUI) hint.textContent = 'Tap VR, put the phone in the headset · remote stick to walk · button to go where you look · hold button 3 and say “go to the pool”';
-      else if (hint && V.voice && V.voice.supported) hint.textContent += V.agent && V.agent.ok ? ' · press V or tap “Ask the guide” to talk' : ' · hold V and say “go to the kitchen”';
+      else if (hint && V.voice && V.voice.supported) hint.textContent += V.agent && V.agent.ok ? ' · hold X or tap “Ask the guide” to talk' : ' · hold X and say “go to the kitchen”';
       const mic = document.getElementById('mic');
       if (mic && V.voice && V.voice.supported) {
-        mic.onclick = (e) => { e.stopPropagation(); document.body.classList.contains('listening') ? V.voice.stop() : V.voice.start(); };
+        mic.onclick = (e) => { e.stopPropagation(); (V.agent && V.agent.ok) || !document.body.classList.contains('listening') ? V.voice.start() : V.voice.stop(); };
         document.body.classList.add('voice');
         if (this.touchUI) V.voice.primeMic();               // ask for the microphone now: the prompt cannot show inside the headset
       }
@@ -524,8 +524,8 @@
       if ((inp.btn[2] && !pb[2]) || (inp.btn[4] && !pb[4])) this.step(-1);
       // button 3 (Y): hold to speak a command (day / evening is by voice, not a button)
       const talk = V.voice && V.voice.supported;
-      if (inp.btn[3] && !pb[3] && talk) V.voice.start();
-      if (!inp.btn[3] && pb[3] && talk) V.voice.stop();
+      if (inp.btn[3] && !pb[3] && talk) { if (V.voice.holdStart) V.voice.holdStart(); else V.voice.start(); }
+      if (!inp.btn[3] && pb[3] && talk) { if (V.voice.holdStop) V.voice.holdStop(); else V.voice.stop(); }
       if (V.voice) V.voice.tick();
       this.prevBtn = inp.btn;
 
