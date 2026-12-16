@@ -25,11 +25,11 @@
     t.anisotropy = V.Q.aniso;
     return (texCache[path] = t);
   }
-  /* quality tier: strong phone GPUs (and desktops) get full-resolution lightmaps, 2K textures and relief maps, all as
+  /* quality tier: strong phone GPUs (and desktops with their own graphics card) get full-resolution lightmaps, 2K textures and relief maps, all as
      GPU-compressed KTX2 (Basis UASTC -> ASTC / BC7). ?q=high or ?q=low overrides. */
   const TRANSCODER = 'https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/libs/basis/';
   function strongGPU(gpu) {
-    if (!mobile) return true;
+    if (!mobile) return /NVIDIA|GeForce|RTX|Quadro|Radeon (RX|Pro)|Apple|\bArc\b/i.test(gpu);    // laptop integrated graphics: the 230 MB high tier stutters
     if (/Apple|Immortalis|Xclipse/i.test(gpu)) return true;
     const a = /Adreno\D*(\d{3})/i.exec(gpu); if (a) { const n = +a[1]; return (n >= 640 && n < 700) || n >= 720; }
     const m = /Mali-G(\d+)/i.exec(gpu); if (m) { const n = +m[1]; return (n >= 76 && n < 100) || n >= 710; }
