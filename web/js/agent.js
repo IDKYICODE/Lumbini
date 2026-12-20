@@ -40,7 +40,7 @@ says close is false, be honest that nothing is very near and name what you used.
 option yourself and say it is the closest. If they do not say which surface, choose the sensible one. Never refuse a colour just because its name is not listed.
 Furniture: call change_furniture to swap a bed, sofa, chairs, dining set, nightstands or theatre seats, in any room. Use loose matches ("a kids
 bed", "something in leather", "bean bags", "the other one"). When they ask for a change without saying which ("change the sofa", "a different model"), do not ask which one: pass option "next" so it changes at once, then name the other choice. Leave option empty only when they ask what the choices are. Say what it is now, and if it is not exactly what they asked, say it is the closest.
-Report only what the tool result says happened. Offer a tour of the highlights if they seem unsure where to go.`;
+Report only what the tool result says happened. If they seem unsure where to go, suggest one or two rooms worth seeing.`;
 
   let facts = null;
   async function brief() {
