@@ -39,7 +39,7 @@ returns it. Then say so plainly: "Terracotta is the closest to orange we have, s
 says close is false, be honest that nothing is very near and name what you used. For a material ("dark wood", "leather") choose the closest listed
 option yourself and say it is the closest. If they do not say which surface, choose the sensible one. Never refuse a colour just because its name is not listed.
 Furniture: call change_furniture to swap a bed, sofa, chairs, dining set, nightstands or theatre seats, in any room. Use loose matches ("a kids
-bed", "something in leather", "bean bags", "the other one"). Leave option empty to only show the choices. Say what it is now, and if it is not exactly what they asked, say it is the closest.
+bed", "something in leather", "bean bags", "the other one"). When they ask for a change without saying which ("change the sofa", "a different model"), do not ask which one: pass option "next" so it changes at once, then name the other choice. Leave option empty only when they ask what the choices are. Say what it is now, and if it is not exactly what they asked, say it is the closest.
 Report only what the tool result says happened. Offer a tour of the highlights if they seem unsure where to go.`;
 
   let facts = null;
@@ -82,8 +82,8 @@ Report only what the tool result says happened. Offer a tour of the highlights i
             color_hex: { type: 'STRING', description: 'for a colour that is not listed: the hex of what they asked for, like #FFA500 for orange' }, asked_for: { type: 'STRING', description: 'their own word for it, like orange' } } } },
       ] : []).concat(V.furn && V.furn.catalogue().length ? [
         { name: 'change_furniture', description: 'Opens the furniture catalogue at a piece and swaps it. Takes the visitor to that room by itself. "Current" is the original piece. Pieces (id: room, piece: options): ' +
-            V.furn.catalogue().map((c) => c.key + ': ' + c.room + ', ' + c.piece + ': ' + c.options.map((o) => o.name).join(', ')).join('; ') + '. If they do not name a room, use the room they are in.',
-          parameters: { type: 'OBJECT', properties: { piece: { type: 'STRING', enum: V.furn.catalogue().map((c) => c.key) }, option: { type: 'STRING', description: 'one of that piece\'s options, "next" for a different one, or empty to only show the choices' } }, required: ['piece'] } },
+            V.furn.catalogue().map((c) => c.key + ': ' + c.room + ', ' + c.piece + ': ' + c.options.map((o) => o.name).join(', ')).join('; ') + '. The drawing hall (also called drawing room or drawing area) and the living room are two different rooms, each with its own sofa and chairs. If they do not name a room, use the room they are in.',
+          parameters: { type: 'OBJECT', properties: { room_words: { type: 'STRING', description: 'the exact words they used for the room, like "drawing area"; "here" if they named none' }, piece: { type: 'STRING', enum: V.furn.catalogue().map((c) => c.key) }, option: { type: 'STRING', description: 'one of that piece\'s options, "next" when they want it changed or different without saying to what, or empty only when they ask what the choices are' } }, required: ['room_words', 'piece'] } },
       ] : []),
     }];
   }
@@ -160,6 +160,13 @@ Report only what the tool result says happened. Offer a tour of the highlights i
     const n = V.nav, i = V.layout.spots.findIndex((s) => s.name === room); if (there()) return true; if (i < 0) return false;
     goWhenFree(i); for (let t = 0; t < 60; t++) { await pause(200); if (there() && !n.pending && n.fadeDir === 0) return true; } return false;
   }
+  // the room they said decides which sofa, chairs or bed it is, not the model's guess; no room said = the one they are standing in
+  function pieceIn(key, words) {
+    const all = V.furn.catalogue(), c = all.find((x) => x.key === key), w = String(words || '').toLowerCase(), i = w ? matchRoom(w) : -1; if (!c) return null;
+    const there = (room) => all.find((x) => x.room === room && x.piece === c.piece);
+    return (/draw|\bhall\b|dining/.test(w) && !/living/.test(w) && there('Drawing hall'))                  // "drawing" is often heard as "dining", which has no sofa
+      || (i >= 0 ? there(V.layout.spots[i].name) : !w || /\b(here|this|current)\b/.test(w) ? there(roomNow()) : null) || c;
+  }
   async function runTool(name, args) {
     if (name === 'describe_view') return describeView();
     const n = V.nav; if (!n) return { ok: false, error: 'not ready' };
@@ -180,7 +187,7 @@ Report only what the tool result says happened. Offer a tour of the highlights i
     }
     if (name === 'close_window') { if (V.style) V.style.closeAll(); if (V.furn) V.furn.close(); return { ok: true }; }
     if (name === 'change_furniture' && V.furn) {
-      const c = V.furn.catalogue().find((x) => x.key === args.piece), want = String(args.option || '').toLowerCase().trim(); if (!c) return { ok: false, error: 'that piece cannot be changed' };
+      const c = pieceIn(args.piece, args.room_words), want = String(args.option || '').toLowerCase().trim(); if (!c) return { ok: false, error: 'that piece cannot be changed' };
       if (!(await arrive(c.room, () => roomNow() === c.room))) return { ok: false, error: 'could not get to that room, try again' };
       V.furn.reveal(c.key); const names = c.options.map((o) => o.name);
       if (!want) return { ok: true, catalogue: 'open', room: c.room, piece: c.piece, now: c.now, options: names };

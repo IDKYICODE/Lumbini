@@ -496,6 +496,7 @@
       this.announce(s.name, (V.layout.levels[s.lv] || {}).name);
     },
     announce(room, floor) {
+      this.lastRoom = room;
       const wr = document.getElementById('wroom'), wf = document.getElementById('wfloor');
       if (wr) wr.textContent = room; if (wf) wf.textContent = floor || '';
     },
@@ -569,6 +570,11 @@
         this.walk(dt);
         const lv = this.levelOf(this.z);
         if (lv !== this.lastLv) { this.lastLv = lv; this.announce(this.nearestSpotName(), (V.layout.levels[lv] || {}).name); }
+      }
+      if (this.fadeDir === 0 && !lifting && !this.seated && (this.roomT = (this.roomT || 0) + dt) > .4) {      // walked into another room: say so (twice in a row = not just brushing the edge)
+        this.roomT = 0; const r = V.dims && V.dims.current(), nm = r && (r.spot || r.name);
+        if (nm && nm !== this.lastRoom && nm === this.maybeRoom) this.announce(nm, (V.layout.levels[this.levelOf(this.z)] || {}).name);
+        this.maybeRoom = nm;
       }
       this.zShow += (this.z - this.zShow) * (1 - Math.exp(-dt / .12));      // smooth the steps
       rig.position.set(this.px, this.zShow, -this.py);

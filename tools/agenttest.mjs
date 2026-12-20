@@ -14,6 +14,7 @@ let bad = 0; const ok = (n, c, i = '') => { if (!c) bad++; console.log(c ? 'PASS
 let p = await open('Kitchen&design=' + SET.code);
 const tool = (n, a) => p.evaluate(([n, a]) => V.agent.tool(n, a), [n, a || {}]), state = () => p.evaluate(() => ({ room: document.getElementById('wroom').textContent, styling: document.body.classList.contains('styling'), strip: (document.getElementById('furnStrip') || { classList: { contains: () => false } }).classList.contains('on'), vr: !!V.nav.modal, walls: V.style.state.walls, sofa: V.furn.current('living_sofa') }));
 if (LIVE) {
+  if (process.env.AT) await p.evaluate(([x, y]) => { const n = V.nav; n.setPos(x, y, n.LZ[1], 0); n.tx = x; n.ty = y; n.tz = n.LZ[1]; }, process.env.AT.split(',').map(Number)), await p.waitForTimeout(1500);      // AT=13.6,4.2: already standing there
   p.on('websocket', (w) => /google/.test(w.url()) && w.on('framereceived', (f) => { const t = String(f.payload); if (/toolCall"/.test(t)) console.log('  guide calls', JSON.stringify(JSON.parse(t).toolCall.functionCalls.map((c) => [c.name, c.args]))); }));
   await p.evaluate(() => { window.SAID = []; V.agent.start(); setInterval(() => { const t = (document.querySelector('#agentCap .who') || {}).textContent + ': ' + (document.querySelector('#agentCap .txt') || {}).textContent, l = SAID.length - 1; if (t.length < 12) return; if (l >= 0 && t.startsWith(SAID[l].slice(0, 14))) SAID[l] = t; else if (SAID[l] !== t) SAID.push(t); }, 150); });
   await p.waitForTimeout(+process.env.SECS * 1000 || 60000); console.log((await p.evaluate(() => SAID)).join('\n')); console.log(JSON.stringify(await state()), JSON.stringify(await p.evaluate(() => [V.style.state, V.furn.picks()])));
@@ -34,6 +35,13 @@ r = await tool('change_furniture', { piece: 'living_sofa', option: 'next' }); ok
 r = await tool('change_furniture', { piece: 'bed2_bed', option: 'kids bed' }); s = await state(); ok('kids bed: walks to Bedroom 2 and swaps it', r.ok && s.room === 'Bedroom 2' && (await p.evaluate(() => V.furn.current('bed2_bed'))) === 1, r);
 r = await tool('change_furniture', { piece: 'theatre' }); s = await state(); ok('"what theatre seats do you have": shows them, changes nothing', r.options.length === 3 && s.room === 'Home theatre' && (await p.evaluate(() => V.furn.current('theatre'))) === 0, r.options);
 r = await tool('change_furniture', { piece: 'theatre', option: 'a jacuzzi' }); ok('something we do not have: says so', !r.ok && r.options.length === 3, r.error);
+// the room they said (or stand in) decides which sofa it is, even when the model picks the living room one
+const reset = () => p.evaluate(async () => { for (const k of ['living_sofa', 'hall_sofa', 'lounge_sofa']) await V.furn.pick(k, 0); });
+for (const [words, room] of [['drawing area', 'Drawing hall'], ['drawing room', 'Drawing hall'], ['dining area', 'Drawing hall'], ['the hall', 'Drawing hall'], ['living room', 'Living'], ['family lounge', 'Family lounge']]) {
+  await reset(); r = await tool('change_furniture', { room_words: words, piece: 'living_sofa', option: 'next' }); s = await state(); ok('sofa in the ' + words, r.room === room && s.room === room && (s.sofa === 1) === (room === 'Living'), r.room); }
+await reset(); await tool('close_window'); await p.evaluate(() => { const n = V.nav; n.setPos(13.6, 4.2, n.LZ[1], 0); n.tx = 13.6; n.ty = 4.2; n.tz = n.LZ[1]; }); await p.waitForTimeout(2500);
+ok('walked into the drawing hall: the room name follows', (await state()).room === 'Drawing hall', (await state()).room);
+r = await tool('change_furniture', { room_words: 'here', piece: 'living_sofa', option: 'next' }); ok('"change the sofa" while standing there', r.room === 'Drawing hall' && (await state()).sofa === 0, r.room);
 // headset: the same, on the floating boards
 await p.evaluate(() => { const sc = document.querySelector('a-scene'); sc.addState('vr-mode'); document.body.classList.add('vr'); sc.emit('enter-vr', null, false); });
 const board = () => p.evaluate(() => (V.nav.modal ? [...new Set(V.nav.modal.hits.filter((m) => m.userData.kind === 'option').map((m) => m.userData.key))].join() : ''));
