@@ -5,12 +5,11 @@ Sizes come from the brochure where its printed label is readable ("source": "bro
 model was built with ("source": "model", to be confirmed). The outline is only used to know which room you stand in
 and where to draw the dimension lines; the label text is what the visitor sees.
 """
-import json
+import json, sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'blender'))
+from planmap import X, Y, PY                        # the enlarged plan, same as blender/villa.py
 
-SX, SY = .3048 / 21.3, .3048 / 22.7               # same as blender/villa.py
-X = lambda px: (px - 20) * SX
-Y = lambda py: (1330 - py) * SY
 L, RT, TOP, FR = 95, 862, 188, 1158                 # outer walls (anything else is an internal wall)
 WT, IT = .23, .12
 LV = {'gf': 1, 'ff': 2, 'sf': 3, 'garden': 0}
@@ -27,19 +26,20 @@ def ft(m):
 
 # name, tour spot, floor, wall-line box in plan pixels, open sides, brochure label when readable
 ROOMS = [
-    ('Living', 'Living', 'gf', (507, TOP, RT, 545), ('y0',), ("15'-11\"", "16'-6\"")),
-    ('Dining', 'Dining', 'gf', (432, 545, RT, 862), ('y1',), ("14'-2\"", "16'-6\"")),
-    ('Drawing room', 'Drawing room', 'gf', (510, 865, 757, FR), (), None),
-    ('Guest bedroom', 'Guest bedroom', 'gf', (223, TOP, 507, 540), (), None),
-    ('Kitchen', 'Kitchen', 'gf', (222, 865, 507, FR), (), None),
+    ('Living', 'Living', 'gf', (460, TOP, RT, 545), ('y0',), None),
+    ('Dining', 'Dining', 'gf', (432, 545, RT, 862), ('y1',), None),
+    ('Entrance', 'Entrance', 'gf', (497, 865, 712, FR), ('x0', 'y1'), None),
+    ('Drawing hall', 'Drawing hall', 'gf', (712, 862, RT, FR), (), None),
+    ('Guest bedroom', 'Guest bedroom', 'gf', (223, TOP, 460, 540), (), None),
+    ('Kitchen', 'Kitchen', 'gf', (222, 865, 497, FR), (), None),
     ('Family lounge', 'Family lounge', 'ff', (440, 543, RT, 865), (), None),
-    ('Master bedroom', 'Master bedroom', 'ff', (282, TOP, 727, 543), (), None),
+    ('Master bedroom', 'Master bedroom', 'ff', (282, PY(Y(TOP) - 1.175), 727, 543), (), None),
     ('Master balcony', 'Master balcony', 'ff', (727, TOP, 870, 543), (), None),
     ('Bedroom 2', 'Bedroom 2', 'ff', (232, 865, 607, FR), (), None),
     ('Bedroom 2 balcony', None, 'ff', (727, 865, 870, FR), (), None),
     ('Pooja room', 'Pooja room', 'ff', (607, 865, 727, 997), (), None),
     ('Upper lobby', 'Upper lobby', 'sf', (440, 543, 607, 865), (), None),
-    ('Bedroom 3', 'Bedroom 3', 'sf', (278, TOP, 607, 543), (), None),
+    ('Bedroom 3', 'Bedroom 3', 'sf', (195, TOP, 607, 543), (), None),
     ('Home theatre', 'Home theatre', 'sf', (L, 865, 607, FR), (), None),
     ('Terrace', 'Terrace', 'sf', (607, TOP, 875, FR), (), None),
     ('Deck', 'Deck', 'garden', (870, 490, 1020, 835), ('x0', 'x1', 'y0', 'y1'), None),

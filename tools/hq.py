@@ -8,6 +8,7 @@ All are Basis Universal UASTC in KTX2 (+ zstd): the phone's GPU keeps them compr
 BC7 on desktop), about 4x less graphics memory than JPG/PNG. web/assets/hq/hq.json lists what exists.
 Needs toktx (KTX-Software, Khronos) - set TOKTX or install to %LOCALAPPDATA%/KTX-Software.
 """
+import seams
 import json, os, subprocess, sys
 from pathlib import Path
 import numpy as np
@@ -68,7 +69,7 @@ for zone, z in man['zones'].items():
         if not f.exists(): continue
         lights.append(f'{zone}{sfx}')
         if not stale(dst, f): continue
-        L = np.clip(np.load(f).astype(np.float32), 0, None)
+        L = seams.clean(np.clip(np.load(f).astype(np.float32), 0, None), zone)
         lmax = z['lmax'][mood]                                   # same scale as the JPG (post.py), so intensities match
         s = srgb(np.clip(L / lmax, 0, 1)) + (np.random.default_rng(1).random(L.shape, np.float32) - .5) / 255
         png = TMP / f'light_{zone}{sfx}.png'

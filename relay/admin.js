@@ -60,7 +60,8 @@ function cleanSet(code, v, cat) {
     let first = x.first === 'original' || items.includes(x.first) ? x.first : (original ? 'original' : items[0] || 'original');
     surf[s.key] = { items, original, first };
   }
-  return { code, client: String(v.client || '').slice(0, 80), created: v.created || Date.now(), updated: Date.now(), surfaces: surf, picks: v.picks || {} };
+  const hide = [...new Set((Array.isArray(v.hide) ? v.hide : []).filter((h) => typeof h === 'string' && /^[a-z0-9_]{1,24}\.[1-9]$/.test(h)))].slice(0, 64);      // furniture choices this client does not see
+  return { code, client: String(v.client || '').slice(0, 80), created: v.created || Date.now(), updated: Date.now(), surfaces: surf, hide, picks: v.picks || {} };
 }
 // what the tour gets for a code: only that client's options, with the item details resolved
 function resolved(set, cat) {
@@ -69,7 +70,7 @@ function resolved(set, cat) {
     const x = set.surfaces[s.key]; if (!x) continue;
     surfaces[s.key] = { label: s.label, original: x.original, first: x.first, items: x.items.map((id) => byId[id]).filter(Boolean) };
   }
-  return { code: set.code, client: set.client, surfaces, picks: set.picks || {}, updated: set.updated };
+  return { code: set.code, client: set.client, surfaces, hide: set.hide || [], picks: set.picks || {}, updated: set.updated };
 }
 const codeFor = (client, have) => {
   const base = String(client || 'CLIENT').toUpperCase().replace(/[^A-Z0-9]+/g, '').slice(0, 10) || 'CLIENT';
@@ -133,6 +134,7 @@ function handle(req, res, okOrigin) {
         const v = JSON.parse((await body(req, 2e4)).toString('utf8') || '{}'), picks = {};
         for (const [k, id] of Object.entries(v.picks || {})) {
           const x = cur.surfaces[k]; if (x && (id === 'original' || x.items.includes(id))) picks[k] = id;
+          const f = /^f_([a-z0-9_]{1,24})$/.exec(k); if (f && Number.isInteger(id) && id >= 1 && id <= 9 && !(cur.hide || []).includes(f[1] + '.' + id)) picks[k] = id;      // furniture choice
         }
         cur.picks = picks; cur.picked = Date.now(); save(SETS, all); return json(200, { ok: true });
       }

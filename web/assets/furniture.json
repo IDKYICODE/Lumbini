@@ -1,0 +1,877 @@
+{
+ "spots": [
+  {
+   "key": "living_chairs",
+   "room": "Living",
+   "labels": [
+    "Current",
+    "Egg chair",
+    "Rocking chair"
+   ],
+   "z": 0.47,
+   "shadow": [
+    7.333,
+    13.928,
+    9.686,
+    17.71
+   ],
+   "choices": [
+    {
+     "glb": "choices/living_chairs_0.glb",
+     "thumb": "choices/living_chairs_0.jpg",
+     "items": [
+      "black frame lounge chair",
+      "black frame lounge chair.001"
+     ],
+     "day": "choices/living_chairs_0_day.png",
+     "night": "choices/living_chairs_0_night.png"
+    },
+    {
+     "glb": "choices/living_chairs_1.glb",
+     "thumb": "choices/living_chairs_1.jpg",
+     "items": [
+      "lounge chair",
+      "lounge chair.001"
+     ],
+     "day": "choices/living_chairs_1_day.png",
+     "night": "choices/living_chairs_1_night.png"
+    },
+    {
+     "glb": "choices/living_chairs_2.glb",
+     "thumb": "choices/living_chairs_2.jpg",
+     "items": [
+      "lounge chair",
+      "lounge chair.001"
+     ],
+     "day": "choices/living_chairs_2_day.png",
+     "night": "choices/living_chairs_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "living_sofa",
+   "room": "Living",
+   "labels": [
+    "Current",
+    "Leather Chesterfield",
+    "Rattan & cane"
+   ],
+   "z": 0.464,
+   "shadow": [
+    10.322,
+    11.844,
+    17.154,
+    15.79
+   ],
+   "choices": [
+    {
+     "glb": "choices/living_sofa_0.glb",
+     "thumb": "choices/living_sofa_0.jpg",
+     "items": [
+      "cushion",
+      "cushion.001",
+      "cushion.002",
+      "cushion.003",
+      "houndstooth throw",
+      "living corner return",
+      "living corner sofa",
+      "living loveseat"
+     ],
+     "day": "choices/living_sofa_0_day.png",
+     "night": "choices/living_sofa_0_night.png"
+    },
+    {
+     "glb": "choices/living_sofa_1.glb",
+     "thumb": "choices/living_sofa_1.jpg",
+     "items": [
+      "cushion",
+      "cushion.001",
+      "cushion.002",
+      "cushion.003",
+      "cushion.004",
+      "living corner return",
+      "living corner sofa",
+      "living loveseat"
+     ],
+     "day": "choices/living_sofa_1_day.png",
+     "night": "choices/living_sofa_1_night.png"
+    },
+    {
+     "glb": "choices/living_sofa_2.glb",
+     "thumb": "choices/living_sofa_2.jpg",
+     "items": [
+      "cushion",
+      "cushion.001",
+      "cushion.002",
+      "cushion.003",
+      "cushion.004",
+      "living corner return",
+      "living corner sofa",
+      "living loveseat"
+     ],
+     "day": "choices/living_sofa_2_day.png",
+     "night": "choices/living_sofa_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "dining",
+   "room": "Dining",
+   "labels": [
+    "Current",
+    "Farmhouse trestle",
+    "Marble & chrome"
+   ],
+   "z": 0.45,
+   "shadow": [
+    11.084,
+    8.316,
+    14.784,
+    11.823
+   ],
+   "choices": [
+    {
+     "glb": "choices/dining_0.glb",
+     "thumb": "choices/dining_0.jpg",
+     "items": [
+      "cotton stems",
+      "dining chair",
+      "dining chair.001",
+      "dining chair.002",
+      "dining chair.003",
+      "dining chair.004",
+      "dining chair.005",
+      "dining table",
+      "place setting",
+      "place setting.001",
+      "place setting.002",
+      "place setting.003",
+      "place setting.004",
+      "place setting.005",
+      "plant on a box"
+     ],
+     "day": "choices/dining_0_day.png",
+     "night": "choices/dining_0_night.png"
+    },
+    {
+     "glb": "choices/dining_1.glb",
+     "thumb": "choices/dining_1.jpg",
+     "items": [
+      "cotton stems",
+      "dining bench",
+      "dining bench.001",
+      "dining table",
+      "place setting",
+      "place setting.001",
+      "place setting.002",
+      "place setting.003",
+      "place setting.004",
+      "place setting.005",
+      "plant on a box"
+     ],
+     "day": "choices/dining_1_day.png",
+     "night": "choices/dining_1_night.png"
+    },
+    {
+     "glb": "choices/dining_2.glb",
+     "thumb": "choices/dining_2.jpg",
+     "items": [
+      "cotton stems",
+      "dining chair",
+      "dining chair.001",
+      "dining chair.002",
+      "dining chair.003",
+      "dining chair.004",
+      "dining chair.005",
+      "dining table",
+      "place setting",
+      "place setting.001",
+      "place setting.002",
+      "place setting.003",
+      "place setting.004",
+      "place setting.005",
+      "plant on a box"
+     ],
+     "day": "choices/dining_2_day.png",
+     "night": "choices/dining_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "hall_sofa",
+   "room": "Drawing hall",
+   "labels": [
+    "Current",
+    "Leather Chesterfield",
+    "Rattan & cane"
+   ],
+   "z": 0.47,
+   "shadow": [
+    11.964,
+    2.935,
+    17.109,
+    8.064
+   ],
+   "choices": [
+    {
+     "glb": "choices/hall_sofa_0.glb",
+     "thumb": "choices/hall_sofa_0.jpg",
+     "items": [
+      "cushion",
+      "cushion.001",
+      "cushion.002",
+      "cushion.003",
+      "hall sofa",
+      "hall window sofa"
+     ],
+     "day": "choices/hall_sofa_0_day.png",
+     "night": "choices/hall_sofa_0_night.png"
+    },
+    {
+     "glb": "choices/hall_sofa_1.glb",
+     "thumb": "choices/hall_sofa_1.jpg",
+     "items": [
+      "cushion",
+      "cushion.001",
+      "cushion.002",
+      "cushion.003",
+      "hall sofa",
+      "hall window sofa"
+     ],
+     "day": "choices/hall_sofa_1_day.png",
+     "night": "choices/hall_sofa_1_night.png"
+    },
+    {
+     "glb": "choices/hall_sofa_2.glb",
+     "thumb": "choices/hall_sofa_2.jpg",
+     "items": [
+      "cushion",
+      "cushion.001",
+      "cushion.002",
+      "cushion.003",
+      "hall sofa",
+      "hall window sofa"
+     ],
+     "day": "choices/hall_sofa_2_day.png",
+     "night": "choices/hall_sofa_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "hall_chairs",
+   "room": "Drawing hall",
+   "labels": [
+    "Current",
+    "Egg chair",
+    "Rocking chair"
+   ],
+   "z": 0.489,
+   "shadow": [
+    12.31,
+    2.169,
+    15.841,
+    4.589
+   ],
+   "choices": [
+    {
+     "glb": "choices/hall_chairs_0.glb",
+     "thumb": "choices/hall_chairs_0.jpg",
+     "items": [
+      "black frame lounge chair",
+      "black frame lounge chair.001"
+     ],
+     "day": "choices/hall_chairs_0_day.png",
+     "night": "choices/hall_chairs_0_night.png"
+    },
+    {
+     "glb": "choices/hall_chairs_1.glb",
+     "thumb": "choices/hall_chairs_1.jpg",
+     "items": [
+      "lounge chair",
+      "lounge chair.001"
+     ],
+     "day": "choices/hall_chairs_1_day.png",
+     "night": "choices/hall_chairs_1_night.png"
+    },
+    {
+     "glb": "choices/hall_chairs_2.glb",
+     "thumb": "choices/hall_chairs_2.jpg",
+     "items": [
+      "lounge chair",
+      "lounge chair.001"
+     ],
+     "day": "choices/hall_chairs_2_day.png",
+     "night": "choices/hall_chairs_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "guest_bed",
+   "room": "Guest bedroom",
+   "labels": [
+    "Current",
+    "Iron & brass",
+    "Cane headboard"
+   ],
+   "z": 0.464,
+   "shadow": [
+    3.572,
+    15.41,
+    7.318,
+    19.174
+   ],
+   "choices": [
+    {
+     "glb": "choices/guest_bed_0.glb",
+     "thumb": "choices/guest_bed_0.jpg",
+     "items": [
+      "guest bed",
+      "guest bedding",
+      "guest throws"
+     ],
+     "day": "choices/guest_bed_0_day.png",
+     "night": "choices/guest_bed_0_night.png"
+    },
+    {
+     "glb": "choices/guest_bed_1.glb",
+     "thumb": "choices/guest_bed_1.jpg",
+     "items": [
+      "guest bed",
+      "guest bed bedding",
+      "guest bed throw"
+     ],
+     "day": "choices/guest_bed_1_day.png",
+     "night": "choices/guest_bed_1_night.png"
+    },
+    {
+     "glb": "choices/guest_bed_2.glb",
+     "thumb": "choices/guest_bed_2.jpg",
+     "items": [
+      "guest bed",
+      "guest bed bedding",
+      "guest bed throw"
+     ],
+     "day": "choices/guest_bed_2_day.png",
+     "night": "choices/guest_bed_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "guest_ns",
+   "room": "Guest bedroom",
+   "labels": [
+    "Current",
+    "Oak drum",
+    "Floating lacquer"
+   ],
+   "z": 0.494,
+   "shadow": [
+    2.895,
+    17.054,
+    8.005,
+    19.16
+   ],
+   "choices": [
+    {
+     "glb": "choices/guest_ns_0.glb",
+     "thumb": "choices/guest_ns_0.jpg",
+     "items": [
+      "guest nightstand",
+      "guest nightstand.001"
+     ],
+     "day": "choices/guest_ns_0_day.png",
+     "night": "choices/guest_ns_0_night.png"
+    },
+    {
+     "glb": "choices/guest_ns_1.glb",
+     "thumb": "choices/guest_ns_1.jpg",
+     "items": [
+      "guest nightstand",
+      "guest nightstand.001"
+     ],
+     "day": "choices/guest_ns_1_day.png",
+     "night": "choices/guest_ns_1_night.png"
+    },
+    {
+     "glb": "choices/guest_ns_2.glb",
+     "thumb": "choices/guest_ns_2.jpg",
+     "items": [
+      "guest nightstand",
+      "guest nightstand.001"
+     ],
+     "day": "choices/guest_ns_2_day.png",
+     "night": "choices/guest_ns_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "lounge_sofa",
+   "room": "Family lounge",
+   "labels": [
+    "Current",
+    "Leather Chesterfield",
+    "Rattan & cane"
+   ],
+   "z": 3.79,
+   "shadow": [
+    12.545,
+    8.331,
+    17.296,
+    12.422
+   ],
+   "choices": [
+    {
+     "glb": "choices/lounge_sofa_0.glb",
+     "thumb": "choices/lounge_sofa_0.jpg",
+     "items": [
+      "opt_lounge_sofa_0"
+     ],
+     "day": "choices/lounge_sofa_0_day.png",
+     "night": "choices/lounge_sofa_0_night.png"
+    },
+    {
+     "glb": "choices/lounge_sofa_1.glb",
+     "thumb": "choices/lounge_sofa_1.jpg",
+     "items": [
+      "cushion",
+      "cushion.001",
+      "cushion.002",
+      "lounge sofa",
+      "lounge sofa.001"
+     ],
+     "day": "choices/lounge_sofa_1_day.png",
+     "night": "choices/lounge_sofa_1_night.png"
+    },
+    {
+     "glb": "choices/lounge_sofa_2.glb",
+     "thumb": "choices/lounge_sofa_2.jpg",
+     "items": [
+      "cushion",
+      "cushion.001",
+      "cushion.002",
+      "lounge sofa",
+      "lounge sofa.001"
+     ],
+     "day": "choices/lounge_sofa_2_day.png",
+     "night": "choices/lounge_sofa_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "lounge_chairs",
+   "room": "Family lounge",
+   "labels": [
+    "Current",
+    "Egg chair",
+    "Rocking chair"
+   ],
+   "z": 3.77,
+   "shadow": [
+    9.752,
+    10.044,
+    13.868,
+    12.537
+   ],
+   "choices": [
+    {
+     "glb": "choices/lounge_chairs_0.glb",
+     "thumb": "choices/lounge_chairs_0.jpg",
+     "items": [
+      "black frame lounge chair",
+      "black frame lounge chair.001"
+     ],
+     "day": "choices/lounge_chairs_0_day.png",
+     "night": "choices/lounge_chairs_0_night.png"
+    },
+    {
+     "glb": "choices/lounge_chairs_1.glb",
+     "thumb": "choices/lounge_chairs_1.jpg",
+     "items": [
+      "lounge chair",
+      "lounge chair.001"
+     ],
+     "day": "choices/lounge_chairs_1_day.png",
+     "night": "choices/lounge_chairs_1_night.png"
+    },
+    {
+     "glb": "choices/lounge_chairs_2.glb",
+     "thumb": "choices/lounge_chairs_2.jpg",
+     "items": [
+      "lounge chair",
+      "lounge chair.001"
+     ],
+     "day": "choices/lounge_chairs_2_day.png",
+     "night": "choices/lounge_chairs_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "master_bed",
+   "room": "Master bedroom",
+   "labels": [
+    "Current",
+    "Leather sleigh",
+    "Four-poster"
+   ],
+   "z": 3.772,
+   "shadow": [
+    6.322,
+    14.418,
+    9.964,
+    18.196
+   ],
+   "choices": [
+    {
+     "glb": "choices/master_bed_0.glb",
+     "thumb": "choices/master_bed_0.jpg",
+     "items": [
+      "master bed",
+      "master bed cushion",
+      "master throws"
+     ],
+     "day": "choices/master_bed_0_day.png",
+     "night": "choices/master_bed_0_night.png"
+    },
+    {
+     "glb": "choices/master_bed_1.glb",
+     "thumb": "choices/master_bed_1.jpg",
+     "items": [
+      "master bed",
+      "master bed bedding",
+      "master bed throw"
+     ],
+     "day": "choices/master_bed_1_day.png",
+     "night": "choices/master_bed_1_night.png"
+    },
+    {
+     "glb": "choices/master_bed_2.glb",
+     "thumb": "choices/master_bed_2.jpg",
+     "items": [
+      "master bed",
+      "master bed bedding",
+      "master bed throw"
+     ],
+     "day": "choices/master_bed_2_day.png",
+     "night": "choices/master_bed_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "master_ns",
+   "room": "Master bedroom",
+   "labels": [
+    "Current",
+    "Oak drum",
+    "Floating lacquer"
+   ],
+   "z": 3.772,
+   "shadow": [
+    5.713,
+    16.123,
+    10.573,
+    18.169
+   ],
+   "choices": [
+    {
+     "glb": "choices/master_ns_0.glb",
+     "thumb": "choices/master_ns_0.jpg",
+     "items": [
+      "master nightstand",
+      "master nightstand.001"
+     ],
+     "day": "choices/master_ns_0_day.png",
+     "night": "choices/master_ns_0_night.png"
+    },
+    {
+     "glb": "choices/master_ns_1.glb",
+     "thumb": "choices/master_ns_1.jpg",
+     "items": [
+      "master nightstand",
+      "master nightstand.001"
+     ],
+     "day": "choices/master_ns_1_day.png",
+     "night": "choices/master_ns_1_night.png"
+    },
+    {
+     "glb": "choices/master_ns_2.glb",
+     "thumb": "choices/master_ns_2.jpg",
+     "items": [
+      "master nightstand",
+      "master nightstand.001"
+     ],
+     "day": "choices/master_ns_2_day.png",
+     "night": "choices/master_ns_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "bed2_bed",
+   "room": "Bedroom 2",
+   "labels": [
+    "Current",
+    "Kids' bed",
+    "Cane headboard"
+   ],
+   "z": 3.762,
+   "shadow": [
+    4.792,
+    4.394,
+    8.474,
+    8.134
+   ],
+   "choices": [
+    {
+     "glb": "choices/bed2_bed_0.glb",
+     "thumb": "choices/bed2_bed_0.jpg",
+     "items": [
+      "opt_bed2_bed_0"
+     ],
+     "day": "choices/bed2_bed_0_day.png",
+     "night": "choices/bed2_bed_0_night.png"
+    },
+    {
+     "glb": "choices/bed2_bed_1.glb",
+     "thumb": "choices/bed2_bed_1.jpg",
+     "items": [
+      "bed 1",
+      "bed 1 bedding",
+      "bed 1 throw",
+      "bed 1 toys"
+     ],
+     "day": "choices/bed2_bed_1_day.png",
+     "night": "choices/bed2_bed_1_night.png"
+    },
+    {
+     "glb": "choices/bed2_bed_2.glb",
+     "thumb": "choices/bed2_bed_2.jpg",
+     "items": [
+      "bed 1",
+      "bed 1 bedding",
+      "bed 1 throw"
+     ],
+     "day": "choices/bed2_bed_2_day.png",
+     "night": "choices/bed2_bed_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "bed2_ns",
+   "room": "Bedroom 2",
+   "labels": [
+    "Current",
+    "Oak drum",
+    "Floating lacquer"
+   ],
+   "z": 3.77,
+   "shadow": [
+    4.243,
+    5.988,
+    9.033,
+    8.04
+   ],
+   "choices": [
+    {
+     "glb": "choices/bed2_ns_0.glb",
+     "thumb": "choices/bed2_ns_0.jpg",
+     "items": [
+      "opt_bed2_ns_0"
+     ],
+     "day": "choices/bed2_ns_0_day.png",
+     "night": "choices/bed2_ns_0_night.png"
+    },
+    {
+     "glb": "choices/bed2_ns_1.glb",
+     "thumb": "choices/bed2_ns_1.jpg",
+     "items": [
+      "nightstand",
+      "nightstand.001"
+     ],
+     "day": "choices/bed2_ns_1_day.png",
+     "night": "choices/bed2_ns_1_night.png"
+    },
+    {
+     "glb": "choices/bed2_ns_2.glb",
+     "thumb": "choices/bed2_ns_2.jpg",
+     "items": [
+      "nightstand",
+      "nightstand.001"
+     ],
+     "day": "choices/bed2_ns_2_day.png",
+     "night": "choices/bed2_ns_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "bed3_ns",
+   "room": "Bedroom 3",
+   "labels": [
+    "Current",
+    "Oak drum",
+    "Floating lacquer"
+   ],
+   "z": 7.07,
+   "shadow": [
+    3.729,
+    17.154,
+    8.899,
+    19.178
+   ],
+   "choices": [
+    {
+     "glb": "choices/bed3_ns_0.glb",
+     "thumb": "choices/bed3_ns_0.jpg",
+     "items": [
+      "oak floating nightstand",
+      "oak floating nightstand.001"
+     ],
+     "day": "choices/bed3_ns_0_day.png",
+     "night": "choices/bed3_ns_0_night.png"
+    },
+    {
+     "glb": "choices/bed3_ns_1.glb",
+     "thumb": "choices/bed3_ns_1.jpg",
+     "items": [
+      "oak floating nightstand",
+      "oak floating nightstand.001"
+     ],
+     "day": "choices/bed3_ns_1_day.png",
+     "night": "choices/bed3_ns_1_night.png"
+    },
+    {
+     "glb": "choices/bed3_ns_2.glb",
+     "thumb": "choices/bed3_ns_2.jpg",
+     "items": [
+      "oak floating nightstand",
+      "oak floating nightstand.001"
+     ],
+     "day": "choices/bed3_ns_2_day.png",
+     "night": "choices/bed3_ns_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "bed3_bed",
+   "room": "Bedroom 3",
+   "labels": [
+    "Current",
+    "Kids' bed",
+    "Four-poster"
+   ],
+   "z": 7.064,
+   "shadow": [
+    4.434,
+    15.389,
+    8.188,
+    19.17
+   ],
+   "choices": [
+    {
+     "glb": "choices/bed3_bed_0.glb",
+     "thumb": "choices/bed3_bed_0.jpg",
+     "items": [
+      "oak bed",
+      "oak bed cushions",
+      "oak bed throws"
+     ],
+     "day": "choices/bed3_bed_0_day.png",
+     "night": "choices/bed3_bed_0_night.png"
+    },
+    {
+     "glb": "choices/bed3_bed_1.glb",
+     "thumb": "choices/bed3_bed_1.jpg",
+     "items": [
+      "oak bed",
+      "oak bed bedding",
+      "oak bed throw",
+      "oak bed toys"
+     ],
+     "day": "choices/bed3_bed_1_day.png",
+     "night": "choices/bed3_bed_1_night.png"
+    },
+    {
+     "glb": "choices/bed3_bed_2.glb",
+     "thumb": "choices/bed3_bed_2.jpg",
+     "items": [
+      "oak bed",
+      "oak bed bedding",
+      "oak bed throw"
+     ],
+     "day": "choices/bed3_bed_2_day.png",
+     "night": "choices/bed3_bed_2_night.png"
+    }
+   ]
+  },
+  {
+   "key": "theatre",
+   "room": "Home theatre",
+   "labels": [
+    "Current",
+    "Bean bags",
+    "Velvet loveseat"
+   ],
+   "z": 7.056,
+   "shadow": [
+    2.9,
+    1.959,
+    9.298,
+    7.849
+   ],
+   "choices": [
+    {
+     "glb": "choices/theatre_0.glb",
+     "thumb": "choices/theatre_0.jpg",
+     "items": [
+      "theatre recliner",
+      "theatre recliner.001",
+      "theatre recliner.002",
+      "theatre recliner.003",
+      "theatre recliner.004",
+      "theatre recliner.005"
+     ],
+     "day": "choices/theatre_0_day.png",
+     "night": "choices/theatre_0_night.png"
+    },
+    {
+     "glb": "choices/theatre_1.glb",
+     "thumb": "choices/theatre_1.jpg",
+     "items": [
+      "theatre recliner",
+      "theatre recliner.001",
+      "theatre recliner.002",
+      "theatre recliner.003",
+      "theatre recliner.004",
+      "theatre recliner.005"
+     ],
+     "day": "choices/theatre_1_day.png",
+     "night": "choices/theatre_1_night.png"
+    },
+    {
+     "glb": "choices/theatre_2.glb",
+     "thumb": "choices/theatre_2.jpg",
+     "items": [
+      "cushion.004",
+      "cushion.005",
+      "cushion.006",
+      "cushion.007",
+      "cushion.008",
+      "cushion.009",
+      "cushion.010",
+      "cushion.011",
+      "cushion.012",
+      "cushion.013",
+      "cushion.014",
+      "cushion.015",
+      "theatre recliner",
+      "theatre recliner.001",
+      "theatre recliner.002",
+      "theatre recliner.003",
+      "theatre recliner.004",
+      "theatre recliner.005"
+     ],
+     "day": "choices/theatre_2_day.png",
+     "night": "choices/theatre_2_night.png"
+    }
+   ]
+  }
+ ]
+}

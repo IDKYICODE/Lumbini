@@ -76,7 +76,7 @@ def mat(name, color='#FFFFFF', rough=.6, metal=0., tex=None, tile=1., emit=None,
     p.inputs['Base Color'].default_value = (*L, 1)
     p.inputs['Roughness'].default_value = rough
     p.inputs['Metallic'].default_value = metal
-    m['k'] = kind; m['tint'] = color; m['gloss'] = gloss; m['tile'] = list(tile) if isinstance(tile, (tuple, list)) else [tile, tile]
+    m['k'] = kind; m['tint'] = color; m['gloss'] = gloss; m['rough'] = rough; m['metal'] = metal; m['tile'] = list(tile) if isinstance(tile, (tuple, list)) else [tile, tile]
     if tex:
         path = tex_path(tex) if not isinstance(tex, Path) else tex
         web = (tex if isinstance(tex, str) and tex.endswith(('.jpg', '.png')) else f'{tex}.jpg') if not isinstance(tex, Path) else path.name
@@ -93,9 +93,14 @@ def mat(name, color='#FFFFFF', rough=.6, metal=0., tex=None, tile=1., emit=None,
         m['emit'] = emit; m['es'] = es          # evening-only glow: never lights the bake
     elif emit:
         p.inputs['Emission Color'].default_value = (*lin(emit), 1); p.inputs['Emission Strength'].default_value = es
+        if tex and emit == '#FFFFFF': nt.links.new(mix.outputs['Result'], p.inputs['Emission Color']); p.inputs['Base Color'].default_value = (0, 0, 0, 1)     # a lit picture
         m['emit'] = emit; m['es'] = es
     if kind == 'glass':
-        p.inputs['Transmission Weight'].default_value = 1; p.inputs['Roughness'].default_value = 0
+        # thin architectural glass: light and view pass straight through, tinted, with a faint reflection (as the viewer draws it)
+        tr = nt.nodes.new('ShaderNodeBsdfTransparent'); tr.inputs['Color'].default_value = (*[c ** .5 for c in L], 1); gl = nt.nodes.new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = .02
+        fr = nt.nodes.new('ShaderNodeLayerWeight'); fr.inputs['Blend'].default_value = .12; mx = nt.nodes.new('ShaderNodeMixShader')
+        nt.links.new(fr.outputs['Fresnel'], mx.inputs['Fac']); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2])
+        nt.links.new(mx.outputs[0], next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL').inputs['Surface'])
     m.use_backface_culling = not double
     _mats[name] = m
     return m
@@ -199,8 +204,102 @@ def _grow(cos):
     _grow_rec(_item[-1], lo, hi)
 
 
+_piece = []             # open furniture pieces (see piece()): opaque geometry goes into them instead of the zone mesh
+
+
+@contextmanager
+def piece(name, kind='furn', lv=None, allow=(), seg=.3):
+    """One furniture piece -> one smooth-shaded object (mdl_<name>) lit per vertex, so rounded shapes and fine parts
+    do not need lightmap texels. Long edges are split every `seg` metres so the light has points to live on.
+    Glass and glowing parts still go to the zone's fx meshes. Also registers the piece for tools/qa.py."""
+    rec = {'V': [], 'F': [], 'UV': [], 'FM': [], 'mats': [], 'seg': seg}
+    with item(name, kind, lv, allow) as it:
+        _piece.append(rec)
+        try: yield it
+        finally: _piece.pop()
+    if not rec['F']: return
+    me = bpy.data.meshes.new(name); me.from_pydata(rec['V'], [], rec['F'])
+    uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', [c for q in rec['UV'] for c in q])
+    for m in rec['mats']: me.materials.append(m)
+    me.polygons.foreach_set('material_index', rec['FM']); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+    me.validate(); me.update(); me.set_sharp_from_angle(angle=math.radians(38))
+    o = bpy.data.objects.new(f'mdl_{name}', me); bpy.context.scene.collection.objects.link(o); o['zone'] = _zone[-1]
+    MODELS.append(o)
+
+
+_choice = []
+CHOICES = {}             # spot -> {'room', 'labels', 'objects': [[names] per choice], 'faces': [n per choice]}
+ALTS = {}                # spot -> [(label, builder)] alternatives, filled by alts.py; builders run in the call site's frame
+
+
+def choices(spot, room, place, build, label='Current'):
+    """A swappable furniture spot: today's piece (build) plus the alternatives in ALTS[spot]. place(builder) puts a
+    builder in every position the spot has (one bed, two nightstands, six chairs ...), with the call site's arguments. Each choice becomes its own
+    object(s) opt_<spot>_<k>_<i>|<piece>, lit and exported apart from the zones (the zones are baked with the spot empty).
+    Stray geometry (not inside a piece) goes to opt_<spot>_<k>. Choices after the first are hidden in renders; their seats / walk blocks are dropped (choice 0's stand)."""
+    opts = [(label, build)] + list(ALTS.get(spot, []))
+    if len(opts) == 1: opts += [('Current copy', build), ('Current copy 2', build)]       # placeholder until alts.py has the spot
+    ent = CHOICES[spot] = {'room': room, 'labels': [l for l, _ in opts], 'objects': [], 'faces': []}
+    for k, (_, fn) in enumerate(opts):
+        snap = {key: len(v) for key, v in LAYOUT.items() if isinstance(v, list)}
+        i0, m0 = len(ITEMS), len(MODELS)
+        rec = {'V': [], 'F': [], 'UV': [], 'FM': [], 'mats': [], 'seg': .3, 'all': True}
+        _choice.append((spot, k)); _piece.append(rec)
+        try: place(fn)
+        finally: _piece.pop(); _choice.pop()
+        objs = []
+        for i, o in enumerate(MODELS[m0:]): o.name = f'opt_{spot}_{k}_{i}|{o.name[4:]}'[:63]; objs.append(o)       # pieces and scans keep their own objects
+        if rec['F']:
+            me = bpy.data.meshes.new(f'opt_{spot}_{k}'); me.from_pydata(rec['V'], [], rec['F'])
+            uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', [c for q in rec['UV'] for c in q])
+            for m in rec['mats']: me.materials.append(m)
+            me.polygons.foreach_set('material_index', rec['FM']); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+            me.validate(); me.update(); me.set_sharp_from_angle(angle=math.radians(38))
+            o = bpy.data.objects.new(f'opt_{spot}_{k}', me); bpy.context.scene.collection.objects.link(o); o['zone'] = _zone[-1]
+            MODELS.append(o); objs.append(o)
+        for o in objs: o['spot'], o['opt'] = spot, k; o.hide_render = k > 0
+        for it in ITEMS[i0:]:
+            it['spot'], it['opt'] = spot, k
+            if k: it['name'] += f' ~{k}'
+        if k:
+            for key, n in snap.items(): del LAYOUT[key][n:]
+        ent['objects'].append([o.name for o in objs]); ent['faces'].append(sum(len(o.data.polygons) for o in objs))
+
+
+def scaled(diag, fn, *a, **k):
+    """Run fn inside an extra per-axis scale of the current frame (call sites that squeeze a film piece to fit)."""
+    _frame.append(_frame[-1] @ Matrix.Diagonal((*diag, 1.)))
+    try: return fn(*a, **k)
+    finally: _frame.pop()
+
+
+def _into_piece(V, F, UV, m):
+    r = _piece[-1]; b = len(r['V'])
+    if m not in r['mats']: r['mats'].append(m)
+    r['V'] += V; r['F'] += [tuple(b + i for i in f) for f in F]; r['UV'] += UV; r['FM'] += [r['mats'].index(m)] * len(F)
+
+
 def _emit(bm, m, uvmode='world', rot_uv=False):
     """Append bmesh geometry (local coords) to the current zone."""
+    if _piece and _piece[-1] and (_piece[-1].get('all') or m.get('k', 'std') in ('std', 'cut')):
+        seg = _piece[-1]['seg']
+        for _ in range(4):
+            e = [e for e in bm.edges if e.calc_length() > seg * 1.5]
+            if not e or len(bm.faces) > 4000: break
+            bmesh.ops.subdivide_edges(bm, edges=e, cuts=1, use_grid_fill=True)
+        bm.verts.index_update(); bm.normal_update(); V = [v.co.copy() for v in bm.verts]; F = []; UV = []
+        tu, tv = m.get('tile', [1, 1])
+        lo = [min(v[i] for v in V) for i in range(3)]; hi = [max(v[i] for v in V) for i in range(3)]
+        for f in bm.faces:                         # textures follow the piece (local axes), not the room
+            n = f.normal; ax = max(range(3), key=lambda i: abs(n[i])); a, b = {0: (1, 2), 1: (0, 2), 2: (0, 1)}[ax]
+            F.append([v.index for v in f.verts])
+            for v in f.verts:
+                u, w = ((v.co[a] - lo[a]) / max(hi[a] - lo[a], 1e-6), (v.co[b] - lo[b]) / max(hi[b] - lo[b], 1e-6)) if uvmode == 'fit' else (v.co[a] / tu, v.co[b] / tv)
+                if (ax == 0 and n[0] < 0) or (ax == 1 and n[1] > 0): u = 1 - u if uvmode == 'fit' else -u
+                UV.append((w, u) if rot_uv else (u, w))
+        M = _frame[-1]; W = [tuple(M @ v) for v in V]
+        if _item: _grow(W)
+        bm.free(); return _into_piece(W, F, UV, m)
     M = _frame[-1]
     bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
     bm.normal_update()
@@ -325,6 +424,10 @@ def picture(axis, at, a0, a1, z0, z1, m, facing=1, inset=.0):
 
 def _emit_fixed_uv(bm, m, uvs):
     M = _frame[-1]; bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
+    bm.verts.index_update()
+    if _piece and _piece[-1] and (_piece[-1].get('all') or m.get('k', 'std') in ('std', 'cut')):
+        W = [tuple(v.co) for v in bm.verts]; _grow(W); F = [[v.index for v in f.verts] for f in bm.faces]
+        bm.free(); return _into_piece(W, F, list(uvs) * len(F), m)
     if _item: _grow([tuple(v.co) for v in bm.verts])
     kind = m.get('k', 'std'); zn = _zone[-1] + _suffix(kind)
     zo = Z(zn); base = len(zo.V); mi = zo.mat_index(m)
@@ -460,6 +563,34 @@ def probe(name, lv, x0, y0, z0, x1, y1, z1, at=None):
     LAYOUT['probes'].append({'name': name, 'lv': lv, 'box': [x0, y0, z0, x1, y1, z1], 'at': at or [cx, cy, z0 + 1.4]})
 
 
+# ---------------------------------------------------------------- doors that move
+DOORS = []
+
+
+@contextmanager
+def door_piece(name, lv, w, h, x, y, z, closed, swing=0., slide=None, start=True):
+    """One moving door leaf: its own object (dor_<n>), never part of the room bakes. Build it in local space: hinge edge
+    at x = 0, leaf toward +x, thickness about y = 0. closed: direction of +x when shut (degrees); swing: degrees to the
+    open position; slide: metres along local +x to the open position. start: stands open when the visit begins."""
+    rec = {'V': [], 'F': [], 'UV': [], 'FM': [], 'mats': [], 'seg': .35, 'all': True}
+    off = (slide or 0.) if start else 0.; ang = closed + (swing if start and not slide else 0.); c = math.radians(closed)
+    with frame(x + off * math.cos(c), y + off * math.sin(c), z, ang):
+        M = _frame[-1].copy()
+        with item(name, 'door', lv) as it:
+            _piece.append(rec)
+            try: yield it
+            finally: _piece.pop()
+    me = bpy.data.meshes.new(name); me.from_pydata(rec['V'], [], rec['F'])
+    uv = me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv', [c for q in rec['UV'] for c in q])
+    for m in rec['mats']: me.materials.append(m)
+    me.polygons.foreach_set('material_index', rec['FM']); me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
+    me.validate(); me.transform(M.inverted()); me.update(); me.set_sharp_from_angle(angle=math.radians(38))
+    i = len(DOORS); o = bpy.data.objects.new(f'dor_{i:02d}', me); bpy.context.scene.collection.objects.link(o); o.matrix_world = M; o['zone'] = _zone[-1]
+    DOORS.append(o); p = _frame[-1] @ Vector((x, y, z)); e = _frame[-1].to_euler().z
+    LAYOUT.setdefault('doors', []).append({'id': f'dor_{i:02d}', 'name': name, 'lv': lv, 'x': round(p.x, 4), 'y': round(p.y, 4), 'z': round(p.z, 4), 'w': round(w, 3), 'h': round(h, 3),
+                                           'a': round(math.degrees(e) + closed, 2), 'swing': round(swing, 1), 'slide': round(slide or 0., 3), 'open': bool(start)})
+
+
 # ---------------------------------------------------------------- finish
 def finish(sc, extra=None):
     coll = sc.collection
@@ -477,4 +608,5 @@ def finish(sc, extra=None):
     if extra: LAYOUT.update(extra)
     json.dump(LAYOUT, open(OUT / 'layout.json', 'w'), indent=1)
     json.dump(ITEMS, open(OUT / 'items.json', 'w'), indent=0)
+    json.dump(CHOICES, open(OUT / 'choices.json', 'w'), indent=1)
     print('ZONES', {k: len(v.F) for k, v in ZONES.items()}, 'MODELS', len(MODELS), 'MATS', len(_mats))

@@ -14,11 +14,11 @@ PAINT = mat('paint', '#EFEBE4', .9)
 PAINT_W = mat('paintWarm', '#E8E0D3', .9)
 CEIL = mat('ceiling', '#F6F4EF', .95)
 EXT_W = mat('render', '#F2F0EB', .85)
-EXT_D = mat('charcoal', '#3B3D3F', .8)
+EXT_D = mat('charcoal', '#2F2E2D', .6)
 OCHRE = mat('ochre', '#C98E3A', .7)
-MARBLE = mat('marble', '#FFFFFF', .12, tex='marble.jpg', tile=2.4, gloss=.55)
+MARBLE = mat('marble', '#FFFFFF', .12, tex='marble.jpg', tile=2.4, gloss=1.4)
 MARBLE_V = mat('marbleWall', '#FFFFFF', .15, tex='marble.jpg', tile=1.6, gloss=0.22)
-OAKF = mat('oakFloor', '#FFFFFF', .35, tex='oak_planks.jpg', tile=2.4, gloss=0.1)
+OAKF = mat('oakFloor', '#FFFFFF', .35, tex='oak_planks.jpg', tile=2.4, gloss=.35)
 WALNUT = mat('walnut', '#FFFFFF', .4, tex='walnut_veneer', tile=1.2, gloss=0)
 WALNUT_V = mat('walnutV', '#FFFFFF', .4, tex='walnut_veneer', tile=(1.2, 1.2), gloss=0)
 TRIM = mat('walnutTrim', '#6A4630', .45, gloss=0)
@@ -119,10 +119,10 @@ def _wall_body(axis, line, a, b, z0, z1, t, mat_in=PAINT, mat_out=None, openings
         if k == 'window': window(axis, line, op['a'], op['b'], z0 + s, z0 + h, t, op.get('mull', 1.2), op.get('slide', False))
         if k == 'door': door(axis, line, op['a'], op['b'], z0, z0 + h, t, op.get('mat', WALNUT), op.get('face', 1))
         if k == 'open':
-            with item(f'door leaf {axis}={line:.2f}', 'door', op.get('lv')): open_door(axis, line, op['a'], op['b'], z0, z0 + h, t, op.get('mat', WALNUT), op.get('face', 1), op.get('leaves', 1))
-        if k == 'slide': slider(axis, line, op['a'], op['b'], z0, z0 + h, t)
+            open_door(axis, line, op['a'], op['b'], z0, z0 + h, t, op.get('mat', WALNUT), op.get('face', 1), op.get('leaves', 1), op.get('hinge', 'a'), op.get('start', True), op.get('name'), op.get('lv'))
+        if k == 'slide': slider(axis, line, op['a'], op['b'], z0, z0 + h, t, op.get('lv'), op.get('flip', False), op.get('name'))
         if 'lv' in op and k in ('gap', 'open', 'slide'):
-            a2 = (op['a'] + op['b']) / 2 if k == 'slide' else op['a']
+            mid = (op['a'] + op['b']) / 2; op = dict(op, b=mid) if k == 'slide' and op.get('flip') else dict(op, a=mid) if k == 'slide' else op; a2 = op['a']      # a sliding door: the half that opens
             if axis == 'x': walk(op['lv'], a2 + .05, line - t / 2 - .2, op['b'] - .05, line + t / 2 + .2)
             else: walk(op['lv'], line - t / 2 - .2, a2 + .05, line + t / 2 + .2, op['b'] - .05)
             # keep doorways clear of plants: 0.8 m either side of the opening
@@ -171,32 +171,63 @@ def _frame3(axis, line, a, b, z0, z1, t):
     fr(a - f, a + e, z0, z1 + f); fr(b - e, b + f, z0, z1 + f); fr(a - f, b + f, z1 - e, z1 + f)
 
 
-def open_door(axis, line, a, b, z0, z1, t, m=WALNUT, face=1, leaves=1):
-    """Door standing open against the wall on the `face` side (hinged at a; a double door hinges at both jambs)."""
-    _frame3(axis, line, a, b, z0, z1, t)
-    w = (b - a) / leaves; n0 = line + face * t / 2
-    for hinge, sgn in ([(a, 1), (b, -1)][:leaves]):
-        h = hinge + sgn * .03
-        if axis == 'x':
-            box(h - .0225, n0, z0 + .005, h + .0225, n0 + face * w, z1 - .003, m, bevel=.003)
-            box(h + .03 * sgn - .01, n0 + face * (w - .14), z0 + .9, h + .03 * sgn + .01, n0 + face * (w - .1), z0 + 1.35, BRASS)
+def door_leaf(w, h, m=WALNUT, plain=False):
+    """Two-sided leaf in local space (hinge at x = 0): grooved wood panels, a brass line, black lever handles."""
+    line = mat('doorLine', '#C39A55', .3, metal=1., gloss=.2); blk = mat('doorBlack', '#17181A', .35, metal=.4, gloss=.1); core = mat('doorCore', '#1C1815', .8)
+    box(.004, -.018, .008, w - .004, .018, h, core); s = w - min(.26, w * .3); lo, hi = h * .356, h * .465; e = .0015
+    for f_ in (-1, 1):
+        def pan(a, b, c, d): box(a + e, min(f_ * .012, f_ * .0225), c + e, b - e, max(f_ * .012, f_ * .0225), d - e, m, bevel=.001)
+        if plain: pan(.004, w - .004, .008, h)
         else:
-            box(n0, h - .0225, z0 + .005, n0 + face * w, h + .0225, z1 - .003, m, bevel=.003)
-            box(n0 + face * (w - .14), h + .03 * sgn - .01, z0 + .9, n0 + face * (w - .1), h + .03 * sgn + .01, z0 + 1.35, BRASS)
+            for a, b in ((.004, s), (s, w - .004)): pan(a, b, .008, lo); pan(a, b, hi + .022, h)
+            pan(.004, w - .004, lo, hi); box(.004, min(f_ * .012, f_ * .024), hi + .002, s, max(f_ * .012, f_ * .024), hi + .02, line); pan(s, w - .004, hi, hi + .022)
+        x = w - .07; zz = 1.02
+        with _m_pose(x, f_): 
+            cyl(0, 0, 0, .012, .022, blk, 18); cyl(0, 0, .012, .05, .009, blk, 12)
+        tube([(x, f_ * .07, zz), (x - .12, f_ * .07, zz)], .0095, blk, 10)
+        with _m_pose(x, f_, zz - .085): cyl(0, 0, 0, .012, .02, blk, 18)
+    for zz in (.22, h - .22): cyl(.0, 0, zz - .05, zz + .05, .009, blk, 10)
 
 
-def slider(axis, line, a, b, z0, z1, t):
-    """Sliding glass door, half open: fixed pane + slid pane both on the first half, the second half is open."""
+def _m_pose(x, f_, zz=1.02):
+    from contextlib import contextmanager
+    from mathutils import Matrix as _M
+    @contextmanager
+    def go():
+        lib._frame.append(lib._frame[-1] @ _M.Translation((x, f_ * .0225, zz)) @ _M.Rotation(math.radians(-90 * f_), 4, 'X'))
+        try: yield
+        finally: lib._frame.pop()
+    return go()
+
+
+def open_door(axis, line, a, b, z0, z1, t, m=WALNUT, face=1, leaves=1, hinge='a', start=True, name=None, lv=None, swing=88):
+    """Hinged door that swings to the `face` side; hinge: which jamb. The viewer opens and shuts it."""
+    _frame3(axis, line, a, b, z0, z1, t); e = .009; W = (b - a - 2 * e) / leaves; n = line + face * (t / 2 - .022)
+    for hg in (('a', 'b') if leaves == 2 else (hinge,)):
+        p = a + e if hg == 'a' else b - e; base = 0 if axis == 'x' else 90                    # +x (or +y) runs from a to b
+        closed = base + (0 if hg == 'a' else 180)
+        s = face * (1 if hg == 'a' else -1) * (1 if axis == 'x' else -1)                        # turn toward the face side
+        x, y = (p, n) if axis == 'x' else (n, p)
+        with lib.door_piece(name or 'door', lv, W - .003, z1 - z0 - .012, x, y, z0 + .004, closed, swing=s * swing, start=start): door_leaf(W - .003, z1 - z0 - .012, m, plain=W < .6)
+
+
+def slider(axis, line, a, b, z0, z1, t, lv=None, flip=False, name=None):
+    """Sliding glass door: fixed pane on one half, a moving pane that stands open in front of it (flip: other half)."""
     m = (a + b) / 2; f, d = .05, .07
-    def fr(s0, s1, h0, h1, off=0.):
-        if axis == 'x': box(s0, line - d / 2 + off, h0, s1, line + d / 2 + off, h1, ALU)
-        else: box(line - d / 2 + off, s0, h0, line + d / 2 + off, s1, h1, ALU)
-    def gl(s0, s1, off):
-        if axis == 'x': box(s0, line + off - .006, z0 + f, s1, line + off + .006, z1 - f, GLASS)
-        else: box(line + off - .006, s0, z0 + f, line + off + .006, s1, z1 - f, GLASS)
-    fr(a, b, z1 - f, z1); fr(a, b, z0, z0 + .015); fr(a, a + f, z0, z1); fr(b - f, b, z0, z1)
-    for off in (-.035, .035):
-        fr(m - f, m, z0, z1, off); fr(a + f, a + f + .04, z0, z1, off); gl(a + f, m - f, off)
+    def fr(s0, s1, h0, h1, off=0., dd=.07):
+        if axis == 'x': box(s0, line - dd / 2 + off, h0, s1, line + dd / 2 + off, h1, ALU)
+        else: box(line - dd / 2 + off, s0, h0, line + dd / 2 + off, s1, h1, ALU)
+    fr(a, b, z1 - f, z1, 0, .13); fr(a, b, z0, z0 + .015, 0, .13); fr(a, a + f, z0, z1, 0, .13); fr(b - f, b, z0, z1, 0, .13)
+    p, q = (a + f, m + .025) if not flip else (m - .025, b - f); o = -.033
+    fr(p, p + .05, z0 + .015, z1 - f, o, .05); fr(q - .05, q, z0 + .015, z1 - f, o, .05); fr(p, q, z0 + .015, z0 + .075, o, .05); fr(p, q, z1 - f - .05, z1 - f, o, .05)
+    if axis == 'x': box(p + .05, line + o - .005, z0 + .075, q - .05, line + o + .005, z1 - f - .05, GLASS)
+    else: box(line + o - .005, p + .05, z0 + .075, line + o + .005, q - .05, z1 - f - .05, GLASS)
+    W = q - p; H = z1 - f - z0 - .02; k = -1 if flip else 1; c0 = (m - .025) if not flip else (m + .025); base = (0 if axis == 'x' else 90) + (0 if k > 0 else 180)
+    x, y = (c0, line - o) if axis == 'x' else (line - o, c0)
+    with lib.door_piece(name or 'glass door', lv, W, H, x, y, z0 + .017, base, slide=-(W - .05)):
+        for u0, u1, h0, h1 in ((0, .05, 0, H), (W - .05, W, 0, H), (.05, W - .05, 0, .06), (.05, W - .05, H - .05, H)): box(u0, -.025, h0, u1, .025, h1, ALU)
+        box(.05, -.005, .06, W - .05, .005, H - .05, GLASS)
+        for s in (-1, 1): box(W - .035, s * .025, .9, W - .015, s * .045, 1.25, mat('doorBlack', '#17181A', .35, metal=.4, gloss=.1))
 
 
 def door(axis, line, a, b, z0, z1, t, m=WALNUT, face=1, leaves=1):
@@ -279,7 +310,7 @@ def false_ceiling(x0, y0, x1, y1, z_floor, cove=.45, led=LED, downs=(), drop=.2)
         box(a0, b0, zc + .1, a1, b1, zr, CEIL)
     for (x, y) in downs: downlight(x, y, zc)
     # area light in the recess so the bake sees the cove glow strongly
-    LIGHTS.append(('AREA', ((x0 + x1) / 2, (y0 + y1) / 2, zc + .14), 60 * (x1 - x0) * (y1 - y0) / 10, (x1 - x0 - 2 * cove, y1 - y0 - 2 * cove), (1, .84, .66), 'UP'))
+    LIGHTS.append(('AREA', ((x0 + x1) / 2, (y0 + y1) / 2, zc + .14), 26 * (x1 - x0) * (y1 - y0) / 10, (x1 - x0 - 2 * cove, y1 - y0 - 2 * cove), (1, .85, .68), 'UP'))
 
 
 def flat_ceiling(x0, y0, x1, y1, z_floor, downs=()):
@@ -530,6 +561,14 @@ def lighting(sc, SUN_AZ=30., SUN_EL=35., SUN_AZ_HDRI=0.):
             rot = (0, 0, 0) if d == 'DOWN' else (math.pi, 0, 0)
             bpy.ops.object.light_add(type='AREA', location=pos, rotation=rot); o = bpy.context.object
             o.data.shape = 'RECTANGLE'; o.data.size, o.data.size_y = (size if isinstance(size, tuple) else (size, size)); o.data.energy = power; o.data.color = col
+        elif kind == 'DAY':                                    # soft window daylight (hidden in the night bake); faces `d` degrees
+            _, pos, power, size, col, d = L
+            bpy.ops.object.light_add(type='AREA', location=pos, rotation=(math.pi / 2, 0, math.radians(d + 90))); o = bpy.context.object; o.name = 'dayfill'
+            o.data.shape = 'RECTANGLE'; o.data.size, o.data.size_y = size; o.data.energy = power; o.data.color = col; o.visible_camera = o.visible_glossy = o.visible_transmission = False
+        elif kind == 'BEAM':                                   # a low sun beam through a window: parallel light, so frames cast crisp stripes; d = (heading, downward tilt) in degrees
+            _, pos, power, size, col, d = L; h, t = math.radians(d[0]), math.radians(d[1]); v = Vector((math.cos(h) * math.cos(t), math.sin(h) * math.cos(t), -math.sin(t)))
+            bpy.ops.object.light_add(type='AREA', location=pos, rotation=v.to_track_quat('-Z', 'Y').to_euler()); o = bpy.context.object; o.name = 'dayfill beam'
+            o.data.shape = 'RECTANGLE'; o.data.size, o.data.size_y = size; o.data.spread = math.radians(2.5); o.data.energy = power; o.data.color = col; o.visible_camera = o.visible_glossy = o.visible_transmission = False
         elif kind == 'UP':
             _, pos, power, size, col, ang = L
             bpy.ops.object.light_add(type='SPOT', location=pos, rotation=(math.pi, 0, 0)); o = bpy.context.object

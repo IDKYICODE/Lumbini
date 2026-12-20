@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[1]
 L = json.load(open(ROOT / 'build' / 'layout.json'))
 LZ = L['levelsZ']; R, STEP, CELL = .22, .42, .05
-X0, Y0, X1, Y1 = -2, -6, 18, 19
+X0, Y0, X1, Y1 = -2, -6, 24, 22                     # whole plot: the deck reaches x = 21
 W, H = int((X1 - X0) / CELL), int((Y1 - Y0) / CELL)
 
 surf = [(w[1:5], (w[5] if len(w) > 5 else LZ[w[0]]), None) for w in L['walk']]
@@ -86,5 +86,13 @@ for lv, lz in enumerate(LZ):
     for s in spots:
         if s['lv'] == lv and s.get('_comp'): comps.setdefault(s['_comp'], []).append(s['name'])
     if len(comps) > 1: report.append(f'L{lv}: separate walkable islands: ' + ' | '.join(', '.join(v) for v in comps.values()))
-    im.crop((int((-.5 - X0) / CELL), int((Y1 - 18.5) / CELL), int((16.5 - X0) / CELL), int((Y1 + 5.5) / CELL) if lv == 0 else int((Y1 - .5) / CELL))).save(ROOT / 'build' / f'walkmap_{lv}.png')
+    for m in range(int(X0), int(X1) + 1):           # 1 m grid, labels every 2 m
+        d.line([P(m, Y0), P(m, Y1)], fill=(225, 225, 225) if m % 2 else (190, 190, 190))
+        if m % 2 == 0: d.text(P(m + .05, Y1 - .3), str(m), fill=(90, 90, 90))
+    for m in range(int(Y0), int(Y1) + 1):
+        d.line([P(X0, m), P(X1, m)], fill=(225, 225, 225) if m % 2 else (190, 190, 190))
+        if m % 2 == 0: d.text(P(X0 + 1.6, m + .3), str(m), fill=(90, 90, 90))
+    for dr in L['doors']:
+        if dr['lv'] == lv: d.ellipse([P(dr['x'] - .12, dr['y'] + .12), P(dr['x'] + .12, dr['y'] - .12)], outline=(200, 120, 0), width=2)
+    im.crop((int((-.5 - X0) / CELL), int((Y1 - 20.5) / CELL), int((22.5 - X0) / CELL), int((Y1 + 5.5) / CELL) if lv == 0 else int((Y1 - .5) / CELL))).save(ROOT / 'build' / f'walkmap_{lv}.png')
 print('\n'.join(report) or 'all spots on each floor are connected')

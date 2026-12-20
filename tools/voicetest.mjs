@@ -6,7 +6,7 @@ const CASES = [
   ['go to the pool', 'Plunge pool'], ['take me to the swimming pool', 'Plunge pool'], ['plunge pole', 'Plunge pool'],
   ['kitchen', 'Kitchen'], ['go to the kitchin', 'Kitchen'], ['show me the master bedroom', 'Master bedroom'],
   ['master bedroom balcony', 'Master balcony'], ['home theatre', 'Home theatre'], ['go to the theater', 'Home theatre'],
-  ['cinema room', 'Home theatre'], ['living room', 'Living'], ['drawing room', 'Drawing room'], ['pooja room', 'Pooja room'],
+  ['cinema room', 'Home theatre'], ['living room', 'Living'], ['drawing room', 'Drawing hall'], ['close the door', 'door'], ['open all the doors', 'door'], ['pooja room', 'Pooja room'],
   ['puja', 'Pooja room'], ['guest room', 'Guest bedroom'], ['bedroom two', 'Bedroom 2'], ['bedroom 3', 'Bedroom 3'],
   ['terrace', 'Terrace'], ['go to the deck', 'Deck'], ['main gate', 'Arrival'], ['dining table', 'Dining'],
   ['family lounge', 'Family lounge'], ['upper lobby', 'Upper lobby'], ['staircase', 'Staircase'],

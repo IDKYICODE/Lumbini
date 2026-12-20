@@ -11,9 +11,9 @@
   const ALIAS = {
     'Arrival': ['gate', 'main gate', 'street', 'outside', 'start', 'beginning', 'arrival'],
     'Entrance': ['entrance', 'front door', 'foyer', 'entry', 'door'],
-    'Drawing room': ['drawing', 'drawing room', 'formal living', 'sitting room', 'visitors room'],
     'Dining': ['dining', 'dining room', 'dining table', 'dinner table'],
-    'Living': ['living', 'living room', 'hall', 'tv room', 'television'],
+    'Drawing hall': ['drawing hall', 'drawing room', 'drawing', 'hall', 'sitting room', 'formal living', 'visitors room'],
+    'Living': ['living', 'living room', 'tv room', 'television'],
     'Kitchen': ['kitchen', 'cooking area', 'pantry'],
     'Guest bedroom': ['guest', 'guest room', 'guest bedroom'],
     'Deck': ['deck', 'garden', 'back garden', 'backyard', 'lawn', 'wooden deck'],
@@ -47,6 +47,8 @@
     const t = ' ' + norm(raw) + ' ', spots = (V.layout && V.layout.spots) || [];
     if (!t.trim()) return null;
     if (V.dims && /how (big|large)|dimension|measure|\bsize\b|square f|sq\.? ?f|carpet area|\barea\b/i.test(raw)) return { kind: 'dims', name: 'Room size' };
+    const dr = /\b(open|close|shut)\b(.*)\bdoors?\b/i.exec(raw);
+    if (dr && V.doors && V.doors.list.length) { const o = /open/i.test(dr[1]), all = /\ball\b|\bevery\b/i.test(raw) || /\bdoors\b/i.test(raw); return { kind: 'door', open: o, all, name: (o ? 'Open ' : 'Close ') + (all ? 'the doors' : 'the door') }; }
     const st = V.style && V.guided !== 'client' && V.style.parse(raw);       // styling first: "living room walls sage" is not a trip to the living room
     if (st) return { kind: 'style', cmd: st, name: st.reset ? 'As designed' : st.label.replace(/ \(.*/, '') + ': ' + st.name };
     // rooms first ("master balcony" must not read as a floor or an action), longest alias wins
@@ -75,6 +77,7 @@
     const n = V.nav; if (!n || !m) return;
     if (m.kind === 'style') return V.style.run(m.cmd);
     if (m.kind === 'dims') { const d = V.dims.show(); if (d) say(d.room + ': ' + d.size.replace('by', '×') + (d.exact ? '' : ' (approx.)'), false, 4000); return; }
+    if (m.kind === 'door') return V.doors.command(m.open, m.all) || say('No door on this floor');
     if (m.kind === 'room') return n.go(m.i);
     if (m.kind === 'floor') {
       const lift = V.layout.lift;

@@ -15,29 +15,32 @@ const check = (name, cond, s) => { console.log(cond ? 'PASS' : 'FAIL', name, JSO
 await page.goto('http://127.0.0.1:8090/?spot=Arrival');
 await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 120000 });
 await page.waitForTimeout(800);
-// 1. street -> gateway -> steps -> porch -> into the drawing room (walking north)
+await page.evaluate(() => V.doors.command(true, true)); await page.waitForTimeout(1500);   // the visitor opens the doors they walk through
+// 1. street -> gateway -> steps -> porch -> into the entrance hall (walking north)
 await face(0); await walk('KeyW', 6500);
 let s = await state(); check('enter the house from the street', s.lv === 1 && s.y > 2.6, s);
-// 2. from the dining side, into the stair: flight 1 climbs west, landing, flight 2 climbs east to the first floor
-await page.evaluate(() => V.nav.setPos(6.6, 8.8, .45, 0)); await face(90); await walk('KeyW', 4200);
+// 2. from the staircase spot, into the stair: flight 1 climbs west, landing, flight 2 climbs east to the first floor
+await page.evaluate(() => V.nav.setPos(7.7, 10.58, .45, 0)); await face(90); await walk('KeyW', 4200);
 s = await state(); check('flight 1 to the landing', s.z > 1.8 && s.z < 2.3, s);
-await face(0); await walk('KeyW', 700); await face(-90); await walk('KeyW', 4200);
+await face(0); await walk('KeyW', 900); await face(-90); await walk('KeyW', 4200);
 s = await state(); check('flight 2 to the first floor', s.lv === 2, s);
 // 3. walls stop you: walk west into the lounge wall for a while
-await page.evaluate(() => V.nav.setPos(9.5, 8.0, 3.75, 0)); await face(-90); await walk('KeyW', 4000);
-s = await state(); check('lounge east wall stops you', s.x < 12.05 && s.lv === 2, s);
-// 3b. second floor: lobby -> theatre (south through its door), lobby -> terrace (east through the open slider half)
-await page.evaluate(() => V.nav.setPos(7.9, 7.4, 7.05, 0)); await face(180); await walk('KeyW', 3000);
-s = await state(); check('into the home theatre', s.y < 6.0 && s.lv === 3, s);
-await face(90); await walk('KeyW', 3000);
-s = await state(); check('down the theatre aisle', s.x < 6.5 && s.lv === 3, s);
-await page.evaluate(() => V.nav.setPos(7.0, 9.3, 7.05, 0)); await face(-90); await walk('KeyW', 3000);
-s = await state(); check('out to the terrace', s.x > 8.8 && s.lv === 3, s);
+await page.evaluate(() => V.nav.setPos(9.5, 8.0, 3.75, 0)); await face(-90); await walk('KeyW', 8000);
+s = await state(); check('lounge east wall stops you', s.x > 14 && s.x < 16.5 && s.lv === 2, s);
+// 3b. second floor: lobby -> theatre (south through its door to the cross aisle), lobby -> terrace (east through the open slider half)
+await page.evaluate(() => V.nav.setPos(9.39, 8.1, 7.05, 0)); await face(180); await walk('KeyW', 2800);
+s = await state(); check('into the home theatre', s.y < 6.6 && s.lv === 3, s);
+await page.evaluate(() => V.nav.setPos(9.3, 5.0, 7.05, 0)); await face(90); await walk('KeyW', 3000);   // the cross aisle between the two seat rows
+s = await state(); check('down the theatre aisle', s.x < 7.5 && s.lv === 3, s);
+await page.evaluate(() => V.nav.setPos(9.3, 11.3, 7.05, 0)); await face(-90); await walk('KeyW', 3000);
+s = await state(); check('out to the terrace', s.x > 11 && s.lv === 3, s);
 // 3c. ground floor: dining -> deck through the slider, drawing room -> dining
-await page.evaluate(() => V.nav.setPos(11.75, 9.0, .45, 0)); await face(-90); await walk('KeyW', 2500);
-s = await state(); check('dining out to the deck', s.x > 12.3, s);
-await page.evaluate(() => V.nav.setPos(8.0, 4.0, .45, 0)); await face(0); await walk('KeyW', 3000);
-s = await state(); check('drawing room to dining', s.y > 6.6 && s.lv === 1, s);
+await page.evaluate(() => V.nav.setPos(15.5, 10.7, .45, 0)); await face(-90); await walk('KeyW', 2500);
+s = await state(); check('dining out to the deck', s.x > 17.0, s);
+await page.evaluate(() => { const d = V.doors.list.find((q) => q.name === 'Deck door'); V.doors.set(d, false); V.nav.setPos(15.5, 10.7, .45, 0); }); await page.waitForTimeout(1500); await face(-90); await walk('KeyW', 2500);
+s = await state(); check('a shut door stops you', s.x < 16.7, s);
+await page.evaluate(() => V.nav.setPos(9.4, 4.3, .45, 0)); await face(0); await walk('KeyW', 3000);
+s = await state(); check('entrance to dining', s.y > 7.4 && s.lv === 1, s);
 // 4. the lift
 await page.evaluate(() => { V.nav.pending = { t: 'lift', to: 3 }; V.nav.fadeDir = 1; }); await page.waitForTimeout(1200);
 s = await state(); check('lift to the second floor', s.lv === 3, s);

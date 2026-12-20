@@ -130,7 +130,9 @@
       return false;
     },
     standable(x, y, zNear) {       // returns the height if a body can stand here
-      if (this.G) return this.surfaceAt(x, y, zNear);      // body radius is already built into the grid
+      if (this.G) {                                       // body radius is already built into the grid; doors move, so they are checked live
+        const h = this.surfaceAt(x, y, zNear); return h !== null && this.px !== undefined && V.doors && V.doors.blocks(this.px, this.py, x, y, this.levelOf(h)) ? null : h;
+      }
       const z = this.surfaceAt(x, y, zNear); if (z === null) return null;
       for (let k = 0; k < 8; k++) {
         const a = (k / 8) * Math.PI * 2, px = x + Math.cos(a) * R, py = y + Math.sin(a) * R;
@@ -138,7 +140,8 @@
       }
       return this.blocked(x, y, z) ? null : z;
     },
-    sight(x0, y0, x1, y1, z) {     // 2D line of sight across walkable floor (walls are the gaps between walk areas)
+    sight(x0, y0, x1, y1, z, door) {     // 2D line of sight across walkable floor (walls are the gaps between walk areas)
+      if (V.doors && V.doors.hides(x0, y0, x1, y1, this.levelOf(z), door)) return false;      // a shut door hides the room behind it
       const G = this.G;
       if (G) {                     // eye-height see-through bits per floor
         const bit = 1 << this.levelOf(z), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (G.cell * .7));
@@ -151,6 +154,23 @@
       const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / .18);
       for (let i = 1; i < n; i++) { const t = i / n; if (this.surfaceAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, z) === null) return false; }
       return true;
+    },
+    // one walking step: straight on; else slide along the wall; else, when an edge (door frame, chair, corner) is in the way and the
+    // floor beside it is open, step round it. Head-on into a wall you simply stop.
+    walk(dt) {
+      const v = this.vel, sp = Math.hypot(v.x, v.y), ux = v.x / sp, uy = v.y / sp, go = sp * dt;
+      const to = (x, y) => { const z = this.standable(x, y, this.z); if (z === null) return false; this.px = x; this.py = y; this.z = z; return true; };
+      if (to(this.px + v.x * dt, this.py + v.y * dt)) return;
+      const xf = Math.abs(ux) >= Math.abs(uy), slide = (ax) => (ax ? Math.abs(ux) > .05 && to(this.px + v.x * dt, this.py) : Math.abs(uy) > .05 && to(this.px, this.py + v.y * dt));
+      if (slide(xf)) return;
+      const W = [[xf ? 0 : 1, xf ? 1 : 0], [-uy, ux]];                         // sideways: straight along the wall, then square to the way you look
+      for (let s = .04; s <= .36; s += .04) for (const [wx, wy] of W) for (const k of (this.side === -1 ? [-1, 1] : [1, -1])) {
+        const qx = wx * k, qy = wy * k, x = this.px + qx * s, y = this.py + qy * s;
+        if (this.standable(x, y, this.z) === null || this.standable(x + ux * .16, y + uy * .16, this.z) === null) continue;
+        if (to(this.px + qx * go * .8, this.py + qy * go * .8)) { this.side = k; return; }
+      }
+      if (slide(!xf)) return;
+      v.set(0, 0);
     },
     levelOf(z) { let bi = 0, bd = 1e9; this.LZ.forEach((lz, i) => { const d = Math.abs(lz - z); if (d < bd) { bd = d; bi = i; } }); return bi; },
 
@@ -190,12 +210,13 @@
         // call panel fixed flat on the wall beside the lift doors (a billboard turned edge-on and cut into the wall
         // when seen from the side); the wall faces +x when lift.out > 0
         const sgn = Math.sign(lift.out || 1), ry = sgn * Math.PI / 2;
+        // a solid 4.5 cm box from the wall outward, so it stands proud of the wooden slats (3.4 cm)
         const plateMat = new T.MeshBasicMaterial({ color: 0x2b2c2e, toneMapped: false });
         const face = (lv) => (lift.faces ? lift.faces[lift.levels.indexOf(lv)] : lift.x - sgn * .05);     // the wall surface on that floor
         lift.levels.forEach((lv) => {
           const nb = lift.levels.length - 1;
-          const plate = new T.Mesh(new T.PlaneGeometry(.27, .14 + nb * .25), plateMat);
-          plate.position.copy(V.B(face(lv) + sgn * .004, lift.y + lift.badgeDy, this.LZ[lv] + 1.75 - (nb - 1) * .125)); plate.rotation.y = ry;
+          const plate = new T.Mesh(new T.BoxGeometry(.27, .14 + nb * .25, .045), plateMat);
+          plate.position.copy(V.B(face(lv) + sgn * .0225, lift.y + lift.badgeDy, this.LZ[lv] + 1.75 - (nb - 1) * .125)); plate.rotation.y = ry;
           plate.userData.noProbe = true; this.markers.add(plate);
         });
         lift.levels.forEach((lv) => lift.levels.forEach((to, k) => {
@@ -203,7 +224,7 @@
           const sp = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: liftIcon(lift.labels[k]), transparent: true, depthWrite: false, toneMapped: false }));
           sp.rotation.y = ry;
           const n = lift.levels.indexOf(to) - (lift.levels.indexOf(to) > lift.levels.indexOf(lv) ? 1 : 0);
-          sp.position.copy(V.B(face(lv) + sgn * .009, lift.y + lift.badgeDy, this.LZ[lv] + 1.75 - n * .25)); sp.scale.setScalar(.2);
+          sp.position.copy(V.B(face(lv) + sgn * .05, lift.y + lift.badgeDy, this.LZ[lv] + 1.75 - n * .25)); sp.scale.setScalar(.2);
           sp.userData = { t: 'act', i: this.acts.length }; this.markers.add(sp); this.hits.push(sp);
           this.acts.push({ kind: 'lift', lv, to, sp, label: 'Lift to ' + (V.layout.levels[to] || {}).name, size: .2 });
         }));
@@ -215,6 +236,8 @@
         sp.userData = { t: 'act', i: this.acts.length }; this.markers.add(sp); this.hits.push(sp);
         this.acts.push({ kind: 'seat', lv: this.levelOf(s.z), s, sp, label: 'Sit · ' + s.name, size: .22 });
       });
+      if (V.doors) V.doors.setup(this);
+      if (V.furn) V.furn.setup(this);
       const standBtn = document.getElementById('stand'); if (standBtn) standBtn.onclick = (e) => { e.stopPropagation(); this.stand(); };
       this.hoverC = cnv(512, 160); this.hoverT = ctex(this.hoverC); this.hoverText = '';
       this.hover = new T.Sprite(new T.SpriteMaterial({ map: this.hoverT, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
@@ -518,6 +541,8 @@
     tick(time, dtMs) {
       if (!this.ready) return;
       const dt = Math.min(dtMs / 1000, .05), rig = this.el.object3D, cam = this.cam.object3D, vr = this.el.sceneEl.is('vr-mode');
+      if (V.doors) V.doors.tick(this, dt);
+      if (V.furn) V.furn.tick(this, dt);
       const inp = this.readInput(), pb = this.prevBtn;
       if (inp.btn[0] && !pb[0]) this.confirm();
       if ((inp.btn[1] && !pb[1]) || (inp.btn[5] && !pb[5])) this.step(1);
@@ -541,12 +566,7 @@
       const kk = 1 - Math.exp(-dt / .2);
       this.vel.x += (tx - this.vel.x) * kk; this.vel.y += (ty - this.vel.y) * kk;
       if (Math.hypot(this.vel.x, this.vel.y) > .01 && this.fadeDir === 0) {
-        const nx = this.px + this.vel.x * dt, ny = this.py + this.vel.y * dt;
-        let z = this.standable(nx, ny, this.z);
-        if (z !== null) { this.px = nx; this.py = ny; this.z = z; }
-        else if ((z = this.standable(nx, this.py, this.z)) !== null) { this.px = nx; this.z = z; this.vel.y = 0; }
-        else if ((z = this.standable(this.px, ny, this.z)) !== null) { this.py = ny; this.z = z; this.vel.x = 0; }
-        else this.vel.set(0, 0);
+        this.walk(dt);
         const lv = this.levelOf(this.z);
         if (lv !== this.lastLv) { this.lastLv = lv; this.announce(this.nearestSpotName(), (V.layout.levels[lv] || {}).name); }
       }

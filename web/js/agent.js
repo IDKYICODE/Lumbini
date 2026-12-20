@@ -8,7 +8,7 @@
   const V = (window.V = window.V || {});
   const qs = new URLSearchParams(location.search);
   const local = /^(localhost|127\.0\.0\.1|192\.168\.|10\.)/.test(location.hostname);
-  const RELAY = (qs.get('relay') || (local ? `ws://${location.hostname}:8091` : 'wss://vana-villa-relay.onrender.com')).replace(/^ws/, 'http');
+  const RELAY = (qs.get('relay') || (local ? (location.protocol === 'https:' ? `https://${location.host}/relay` : `ws://${location.hostname}:8091`) : 'wss://vana-villa-relay.onrender.com')).replace(/^ws/, 'http');
   const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=';
   const IDLE_END = 120e3;                    // end the conversation after two quiet minutes
 
@@ -30,7 +30,17 @@ under Room sizes and finishes). Room size questions: give length by width and th
 they ask), from Room sizes and finishes.
 What you can do: call go_to_room to move the visitor to a room, take_lift to ride the lift to a floor, set_lighting
 for day or evening. Do it when they ask ("show me the kitchen", "take me upstairs", "what does it look like at night")
-and briefly say what you are doing. Offer a tour of the highlights if they seem unsure where to go.`;
+and briefly say what you are doing.
+Styling: call open_styling when they want to style, decorate, see colours or finishes without naming one; call style_room
+when they name one. The tools open the styling window and walk them to the living room by themselves, so never ask first.
+Be flexible with colours: take ANY colour, shade or mood word ("orange", "peacock", "something warmer", "like the sea"). If it is not one of the
+listed options, leave option empty and pass color_hex, your best hex for what they meant: the tool applies the closest option and
+returns it. Then say so plainly: "Terracotta is the closest to orange we have, so I have put that on the walls." If the result
+says close is false, be honest that nothing is very near and name what you used. For a material ("dark wood", "leather") choose the closest listed
+option yourself and say it is the closest. If they do not say which surface, choose the sensible one. Never refuse a colour just because its name is not listed.
+Furniture: call change_furniture to swap a bed, sofa, chairs, dining set, nightstands or theatre seats, in any room. Use loose matches ("a kids
+bed", "something in leather", "bean bags", "the other one"). Leave option empty to only show the choices. Say what it is now, and if it is not exactly what they asked, say it is the closest.
+Report only what the tool result says happened. Offer a tour of the highlights if they seem unsure where to go.`;
 
   let facts = null;
   async function brief() {
@@ -57,13 +67,23 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
           parameters: { type: 'OBJECT', properties: {} } },
         { name: 'set_lighting', description: 'Show the villa in daylight or in the evening with the lights on.',
           parameters: { type: 'OBJECT', properties: { mood: { type: 'STRING', enum: ['day', 'evening'] } }, required: ['mood'] } },
+        { name: 'move_door', description: 'Open or close the nearest door, or every door in the house.',
+          parameters: { type: 'OBJECT', properties: { open: { type: 'BOOLEAN' }, all: { type: 'BOOLEAN' } }, required: ['open'] } },
       ].concat(V.dims ? [
         { name: 'show_room_size', description: 'Show the size of the room the visitor is standing in, drawn on the floor, and get it. Call it whenever they ask how big a room is, its dimensions, area or square feet. Say the size in feet and inches and the area in square feet; if exact is false, say it is approximate.',
           parameters: { type: 'OBJECT', properties: {} } },
       ] : []).concat(V.style ? [
-        { name: 'style_room', description: 'Change a finish in the ' + V.style.room.name.toLowerCase() + ' (only that room can be styled for now). Options per surface: ' +
+        { name: 'open_styling', description: 'Open the styling window (walls, TV wall, wood, sofa fabric, floor) without changing anything. Use it whenever they ask for styling, decorating, colours or finishes in general.',
+          parameters: { type: 'OBJECT', properties: { surface: { type: 'STRING', enum: Object.keys(V.style.surfaces) } } } },
+        { name: 'close_window', description: 'Close the styling window or the furniture catalogue.', parameters: { type: 'OBJECT', properties: {} } },
+        { name: 'style_room', description: 'Opens the styling window if needed, then changes a finish in the ' + V.style.room.name.toLowerCase() + ' (only that room can be styled for now). Options per surface: ' +
             V.style.catalogue().map((c) => c.surface + ' (' + c.label + '): ' + c.options.join(', ')).join('; ') + '. "As designed" puts a surface back; surface "all" with "As designed" resets the room.',
-          parameters: { type: 'OBJECT', properties: { surface: { type: 'STRING', enum: Object.keys(V.style.surfaces).concat(['all']) }, option: { type: 'STRING' } }, required: ['surface', 'option'] } },
+          parameters: { type: 'OBJECT', properties: { surface: { type: 'STRING', enum: Object.keys(V.style.surfaces).concat(['all']) }, option: { type: 'STRING', description: 'a listed option, or empty when they asked for a colour that is not listed' },
+            color_hex: { type: 'STRING', description: 'for a colour that is not listed: the hex of what they asked for, like #FFA500 for orange' }, asked_for: { type: 'STRING', description: 'their own word for it, like orange' } } } },
+      ] : []).concat(V.furn && V.furn.catalogue().length ? [
+        { name: 'change_furniture', description: 'Opens the furniture catalogue at a piece and swaps it. Takes the visitor to that room by itself. "Current" is the original piece. Pieces (id: room, piece: options): ' +
+            V.furn.catalogue().map((c) => c.key + ': ' + c.room + ', ' + c.piece + ': ' + c.options.map((o) => o.name).join(', ')).join('; ') + '. If they do not name a room, use the room they are in.',
+          parameters: { type: 'OBJECT', properties: { piece: { type: 'STRING', enum: V.furn.catalogue().map((c) => c.key) }, option: { type: 'STRING', description: 'one of that piece\'s options, "next" for a different one, or empty to only show the choices' } }, required: ['piece'] } },
       ] : []),
     }];
   }
@@ -71,7 +91,7 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
   const MAT = {
     marble: 'polished white marble floor tiles', marbleWall: 'book-matched marble cladding', bathMarble: 'marble wall slabs',
     oakFloor: 'oak wood plank flooring', bathFloor: 'granite floor tiles', granite: 'granite tiles', terraceTile: 'terrazzo tiles',
-    poolTile: 'terrazzo pool tiles', poolWall: 'pool wall tiles', carpetDark: 'dark carpet', deck: 'wooden decking', paver: 'concrete paver tiles',
+    poolTile: 'glass mosaic pool tiles', poolCoping: 'pale stone pool edge', poolWater: 'water', carpetDark: 'dark carpet', deck: 'wooden decking', paver: 'concrete paver tiles',
     liftFloor: 'granite floor tiles (lift car)', pebble: 'decorative pebbles', lawn: 'lawn grass', field: 'grass',
     paint: 'painted plaster wall, warm white', paintWarm: 'painted plaster wall, warm beige', ceiling: 'painted gypsum ceiling',
     render: 'white exterior render', stoneClad: 'stone cladding', stoneFront: 'stone cladding', plinth: 'stone plinth', plinthStone: 'stone plinth',
@@ -117,7 +137,7 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
     [/guest/, 'Guest bedroom'], [/bedroom (2|two)|second bedroom|front bedroom/, 'Bedroom 2'], [/bedroom (3|three)|third bedroom/, 'Bedroom 3'],
     [/pool|swim/, 'Plunge pool'], [/terrace|roof|pergola|rooftop/, 'Terrace'], [/theat|cinema|movie|screen/, 'Home theatre'],
     [/pooja|puja|pray|temple|mandir|prayer/, 'Pooja room'], [/family lounge|lounge|family room|upstairs living/, 'Family lounge'],
-    [/upper lobby|top floor lobby|lift lobby/, 'Upper lobby'], [/drawing|sitting room|formal/, 'Drawing room'],
+    [/upper lobby|top floor lobby|lift lobby/, 'Upper lobby'], [/drawing|sitting room|formal|drawing hall/, 'Drawing hall'],
     [/entrance|entry|front door|main door|foyer|way in/, 'Entrance'], [/gate|outside|front garden|front yard|driveway|street|\broad\b|\bcar\b/, 'Arrival'],
     [/deck|back garden|backyard|lawn|garden/, 'Deck'], [/kitchen|cook/, 'Kitchen'], [/dining|dinner|\beat\b/, 'Dining'],
     [/living|\bhall\b|\btv\b/, 'Living'], [/stair/, 'Staircase'],
@@ -135,6 +155,11 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
     return i;
   }
 
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms)), roomNow = () => (document.getElementById('wroom') || {}).textContent || '';
+  async function arrive(room, there) {                       // take them to the room first when they are somewhere else, and wait until the view is back
+    const n = V.nav, i = V.layout.spots.findIndex((s) => s.name === room); if (there()) return true; if (i < 0) return false;
+    goWhenFree(i); for (let t = 0; t < 60; t++) { await pause(200); if (there() && !n.pending && n.fadeDir === 0) return true; } return false;
+  }
   async function runTool(name, args) {
     if (name === 'describe_view') return describeView();
     const n = V.nav; if (!n) return { ok: false, error: 'not ready' };
@@ -153,14 +178,34 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
     if (name === 'show_room_size' && V.dims) {
       const d = V.dims.show(); return d ? { ok: true, ...d } : { ok: false, error: 'the visitor is not inside a room (corridor, stairs or outside)' };
     }
-    if (name === 'style_room' && V.style) {
-      const S = V.style.surfaces, want = String(args.option || '').toLowerCase().trim();
-      if (args.surface === 'all') { Object.keys(S).forEach((k) => V.style.apply(k, 'original')); return { ok: true, now: 'as designed' }; }
-      const s = S[args.surface]; if (!s) return { ok: false, error: 'that surface cannot be styled' };
-      const o = s.options.find((x) => x.name.toLowerCase() === want) || s.options.find((x) => x.name.toLowerCase().includes(want) || want.includes(x.name.toLowerCase()));
-      if (!o) return { ok: false, error: 'no such option', options: s.options.map((x) => x.name) };
-      V.style.apply(s.key, o.id); return { ok: true, surface: s.label, now: o.name };
+    if (name === 'close_window') { if (V.style) V.style.closeAll(); if (V.furn) V.furn.close(); return { ok: true }; }
+    if (name === 'change_furniture' && V.furn) {
+      const c = V.furn.catalogue().find((x) => x.key === args.piece), want = String(args.option || '').toLowerCase().trim(); if (!c) return { ok: false, error: 'that piece cannot be changed' };
+      if (!(await arrive(c.room, () => roomNow() === c.room))) return { ok: false, error: 'could not get to that room, try again' };
+      V.furn.reveal(c.key); const names = c.options.map((o) => o.name);
+      if (!want) return { ok: true, catalogue: 'open', room: c.room, piece: c.piece, now: c.now, options: names };
+      const i = c.options.findIndex((o) => o.name === c.now), words = want.split(/\W+/).filter((w) => w.length > 2);
+      const o = /^(next|another|other|different)/.test(want) ? c.options[(i + 1) % c.options.length] : /^(original|as designed|default|first)/.test(want) ? c.options.find((x) => x.k === 0)
+        : c.options.find((x) => x.name.toLowerCase() === want) || c.options.find((x) => words.some((w) => x.name.toLowerCase().includes(w)));
+      if (!o) return { ok: false, catalogue: 'open', error: 'no such option', options: names };
+      await pause(500); const done = await V.furn.change(c.key, o.k);
+      return done ? { ok: true, room: c.room, piece: c.piece, now: o.name, other_options: names.filter((x) => x !== o.name) } : { ok: false, error: 'that piece could not load' };
     }
+    if ((name === 'style_room' || name === 'open_styling') && V.style) {
+      if (!V.style.available()) return { ok: false, error: 'No finishes are set up for this visitor: styling opens from the design link their designer sends. Furniture can still be changed.' };
+      const S = V.style.surfaces, want = String(args.option || '').toLowerCase().trim(), key = S[args.surface] ? args.surface : (V.style.openKey || 'walls');
+      if (!(await arrive(V.style.room.spot, V.style.inRoom))) return { ok: false, error: 'could not get to the living room, try again' };
+      const win = V.style.dashboard(args.surface === 'all' || (name === 'open_styling' && !args.surface) ? undefined : key);
+      if (name === 'open_styling') return { ok: !!win, window: win, options: V.style.catalogue() };
+      if (win === 'opened') await pause(600);                // they see the window first, then the change
+      if (args.surface === 'all') { Object.keys(S).forEach((k) => V.style.apply(k, 'original')); return { ok: true, now: 'as designed' }; }
+      const s = S[key], o = want && (s.options.find((x) => x.name.toLowerCase() === want) || s.options.find((x) => x.name.toLowerCase().includes(want) || want.includes(x.name.toLowerCase())));
+      const near = o ? null : await V.style.closest(s.key, args.color_hex);
+      if (!o && !near) return { ok: false, error: 'no such option: pass color_hex for a colour, or pick the closest of these', options: s.options.map((x) => x.name) };
+      V.style.apply(s.key, (o || near).id); V.style.dashboard(s.key);
+      return o ? { ok: true, window: 'open', surface: s.label, now: o.name } : { ok: true, window: 'open', surface: s.label, now: near.name, closest_to: args.asked_for || args.color_hex, close: near.gap < .14 };
+    }
+    if (name === 'move_door') { const d = V.doors.command(!!args.open, !!args.all); return d ? { ok: true, door: d } : { ok: false, error: 'no door here' }; }
     if (name === 'set_lighting') {
       const want = args.mood === 'evening' ? 'night' : 'day';
       if (V.mood !== want) n.toggleMood();
@@ -448,7 +493,7 @@ and briefly say what you are doing. Offer a tour of the highlights if they seem 
 
   V.agent = { ok: !!(window.WebSocket && window.AudioWorkletNode && navigator.mediaDevices), get local() { return localMode; },
     ask: async (t) => { if (!chat.length) chat = [{ role: 'system', content: await brief() }]; active = true; await localAsk(t); return chat.slice(-6); },
-    toggle, start, end, look: describeView, match: matchRoom, get srErr() { return srErr; }, get active() { return active; } };
+    toggle, start, end, tool: runTool, look: describeView, match: matchRoom, get srErr() { return srErr; }, get active() { return active; } };
 
   // the mic pill, V and remote button 3 now start and end a conversation; the old commands stay as the fallback
   if (V.voice) {

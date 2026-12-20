@@ -6,10 +6,11 @@ Reports, per level:
   RESTS   a decor piece that is not resting on anything (floor, furniture top, shelf)
   CLASH   two pieces of furniture / fixtures / plant pots overlapping
   WALL    furniture, fixture or plant pot pushed into a wall
+  SWING   something in the way of a door as it opens or shuts
   DOOR    furniture standing in a doorway's clearance
 Exit code 1 when anything is found.
 """
-import json, sys
+import json, math, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +57,7 @@ for i, a in enumerate(solid):
     fa = foot(a)
     for b in solid[i + 1:]:
         if a['lv'] != b['lv'] or b['name'] in a['allow'] or a['name'] in b['allow']: continue
+        if a.get('spot') and a.get('spot') == b.get('spot') and a.get('opt') != b.get('opt'): continue      # choices share their spot
         if {a['kind'], b['kind']} == {'under', 'table'} or a['kind'] == b['kind'] == 'door': continue
         fb = foot(b)
         dx, dy = ov(fa[0], fa[2], fb[0], fb[2]), ov(fa[1], fa[3], fb[1], fb[3])
@@ -79,6 +81,18 @@ for k in layout.get('keep', []):
         fa = foot(a)
         if ov(fa[0], fa[2], x0 + .25, x1 - .25) > .02 and ov(fa[1], fa[3], y0 + .25, y1 - .25) > .02:
             issues.append(('DOOR', lv, f"{a['name']} in a doorway at ({(x0 + x1) / 2:.1f}, {(y0 + y1) / 2:.1f})"))
+
+for d in layout.get('doors', []):                                  # SWING: the leaf must be able to move through its whole arc
+    for a in solid + walls:
+        if a['kind'] == 'door' or a['hi'][2] < d['z'] + .03 or a['lo'][2] > d['z'] + d['h'] - .05 or (a['kind'] != 'wall' and a['lv'] != d['lv']): continue
+        fa = foot(a); hit = False; c = math.radians(d['a']); e = .06
+        if a['kind'] == 'wall' and all(fa[0] - e < d['x'] + math.cos(c) * d['w'] * q < fa[2] + e and fa[1] - e < d['y'] + math.sin(c) * d['w'] * q < fa[3] + e for q in (0, 1)): continue      # its own wall
+        for k in range(0, 21):
+            t = k / 20; c = math.radians(d['a']); b = math.radians(d['a'] + d['swing'] * t); x, y = d['x'] + math.cos(c) * d['slide'] * t, d['y'] + math.sin(c) * d['slide'] * t
+            for q in range(4, 21):
+                r = d['w'] * q / 20; px, py = x + math.cos(b) * r, y + math.sin(b) * r
+                if fa[0] + .01 < px < fa[2] - .01 and fa[1] + .01 < py < fa[3] - .01: hit = True
+        if hit and not (a['kind'] == 'wall' and d['slide']): issues.append(('SWING', d['lv'], f"{d['name']} hits {a['name']}"))
 
 for kind, lv, msg in sorted(set(issues), key=lambda t: (t[1], t[0], t[2])): print(f'{kind:6s} L{lv}  {msg}')
 print(f'{len(set(issues))} issues, {len(items)} items checked')

@@ -11,20 +11,20 @@
   const T = AFRAME.THREE, V = (window.V = window.V || {});
 
   /* ---------------- the room (plan metres: x east, y north; heights above ground) ---------------- */
-  const ROOM = { key: 'living', name: 'Living room', spot: 'Living', x0: 6.97, y0: 10.54, x1: 12.07, y1: 15.36, z0: .40, z1: 3.70 };
+  const ROOM = { key: 'living', name: 'Living room', spot: 'Living', x0: 7.50, y0: 12.34, x1: 16.55, y1: 18.44, z0: .40, z1: 3.70 };
 
   /* ---------------- which surfaces can change (their options come from the client's presentation) ---------------- */
   // Options are set per client on the admin board (admin.html): open the tour with ?design=CODE and only the options
   // agreed with that client appear. Without a code the room stays as designed and the Style button is hidden.
   const SURFACES = [
     { key: 'walls', label: 'Walls', short: 'Walls', mat: 'paint' }, { key: 'feature', label: 'TV feature wall', short: 'TV wall', mat: 'walnutV', paintOver: true },
-    { key: 'wood', label: 'Wood finish (TV unit, shelves)', short: 'Wood', mat: 'walnut', paintOver: true }, { key: 'sofa', label: 'Sofa fabric', short: 'Sofa', mat: 'boucle' },
+    { key: 'wood', label: 'Wood finish (TV unit, shelves)', short: 'Wood', mat: 'walnut', paintOver: true }, { key: 'sofa', label: 'Sofa fabric', short: 'Sofa', mat: 'velTaupe' },
     { key: 'floor', label: 'Floor', short: 'Floor', mat: 'marble' },
   ];
   SURFACES.forEach((x) => (x.options = [{ id: 'original', name: 'As designed', original: true }]));
   const qs = new URLSearchParams(location.search);
   const localHost = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
-  const RELAY = (qs.get('relay') || (localHost ? `http://${location.hostname}:8091` : 'https://vana-villa-relay.onrender.com')).replace(/^ws/, 'http');
+  const RELAY = (qs.get('relay') || (localHost ? (location.protocol === 'https:' ? `https://${location.host}/relay` : `http://${location.hostname}:8091`) : 'https://vana-villa-relay.onrender.com')).replace(/^ws/, 'http');
   let design = null;                                        // the loaded presentation { code, client, surfaces }
   const toOption = (it) => ({ id: it.id, name: it.name, color: it.kind === 'color' ? it.color : (it.color || null),
     tex: it.kind === 'texture' ? it.tex : null, tile: (it.tileCm || [100, 100]).map((c) => c / 100), gloss: it.gloss });
@@ -42,7 +42,7 @@
       } catch (e) { err = e; console.warn('[style] try', i + 1, e.message); await new Promise((ok) => setTimeout(ok, 1200 * (i + 1))); }
     }
     if (!got) { toastSoon(err && /no presentation/.test(err.message) ? 'Design code not found: styling is off' : 'Could not reach the design server: reload to try again'); return false; }
-    design = got;
+    design = got; V.furnHide = got.hide || []; if (V.furn) V.furn.setHidden(V.furnHide);
     SURFACES.forEach((x) => {
       const d = design.surfaces[x.key] || { items: [], original: true, first: 'original' };
       x.options = (d.original ? [{ id: 'original', name: 'As designed', original: true }] : []).concat(d.items.map(toOption));
@@ -80,18 +80,27 @@
     renderer = r;
     const gf = V.zones && V.zones.gf; if (!gf) return;
     SURFACES.forEach((s) => {
-      const m = gf.meshes.map((o) => o.material).find((x) => x && !Array.isArray(x) && x.name === s.mat && x.userData.k === 'std');
+      let m = gf.meshes.map((o) => o.material).find((x) => x && !Array.isArray(x) && x.name === s.mat && x.userData.k === 'std');
+      if (!m && s.key === 'sofa') m = { name: s.mat, userData: {} };      // the sofa is a furniture choice now (furniture.js): its fabric is adopted when it loads
       if (!m) { console.warn('[style] no material', s.mat); return; }
       const u = { uSMin: { value: box.min }, uSMax: { value: box.max }, uSOn: { value: 0 }, uSColor: { value: new T.Color(1, 1, 1) },
         uSMap: { value: white }, uSHasMap: { value: 0 }, uSRep: { value: new T.Vector2(1, 1) }, uSNor: { value: flat }, uSHasNor: { value: 0 },
         uSGloss: { value: m.userData.glossWant || 0 }, uSKeep: { value: 1 } };
-      m.userData.sty = { u }; V.patchSurface(m);
+      m.userData.sty = { u }; if (m.isMaterial) V.patchSurface(m);
       S[s.key] = { ...s, m, u, tile: m.userData.tile || [1, 1], gloss0: m.userData.glossWant || 0 };
     });
-    ready = true;
+    ready = true; pendingAdopt.splice(0).forEach(([m, key]) => adopt(m, key));
     console.log('[style] living room ready:', Object.keys(S).join(', '));
     whenBoth();
   };
+  // furniture.js: a sofa choice just loaded in the living room: its upholstery follows the 'Sofa fabric' surface
+  const FABRICS = new Set(['velTaupe', 'linenSand', 'velSage']), pendingAdopt = [];
+  function adopt(m, spotKey) {
+    if (spotKey !== 'living_sofa' || !FABRICS.has(m.name)) return;
+    if (!ready) { pendingAdopt.push([m, spotKey]); return; }
+    if (!S.sofa) return;
+    m.userData.sty = { u: S.sofa.u }; m.userData.styKey = 'sofa'; V.patchSurface(m); m.needsUpdate = true;
+  }
   // both the room and the presentation are here: upload every option texture (swaps never wait), show the first choices
   function whenBoth() {
     if (!ready || !design) return;
@@ -101,6 +110,7 @@
       const first = [want[s.key], picks[s.key], (SURFACES.find((x) => x.key === s.key) || {}).first].find((id) => id && s.options.some((o) => o.id === id));
       apply(s.key, first || s.options[0].id, { quiet: true });
     });
+    if (V.furn) Object.entries(picks).forEach(([k, v]) => { const sp = /^f_(\w+)$/.exec(k); if (sp && !(sp[1] in V.furn.decode(location.hash))) V.furn.pick(sp[1], +v, { quiet: true }); });
     render(); if (typeof place === 'function') place();
   }
 
@@ -128,9 +138,12 @@
       // the floor and glass reflect the room: refresh this room's reflections a moment after the last change
       clearTimeout(recapT); recapT = setTimeout(() => V.recapture && V.recapture(['living']), 350);
       document.dispatchEvent(new CustomEvent('vstyle', { detail: { key, id: o.id, from: opts.from || 'local' } }));
-      if (design) { clearTimeout(apply.t); apply.t = setTimeout(() => fetch(RELAY + '/api/sets/' + design.code + '/picks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ picks: state }) }).catch(() => {}), 400); }
+      postPicks();
     }
     return o;
+  }
+  function postPicks() {
+    if (design) { clearTimeout(apply.t); apply.t = setTimeout(() => fetch(RELAY + '/api/sets/' + design.code + '/picks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ picks: { ...state, ...(V.furn ? V.furn.picks() : {}) } }) }).catch(() => {}), 400); }
   }
   const encode = () => Object.entries(state).filter(([, v]) => v !== 'original').map(([k, v]) => k + '.' + v).join(',');
   function decode(h) {
@@ -138,7 +151,7 @@
     if (m) decodeURIComponent(m[1]).split(',').forEach((p) => { const [k, v] = p.split('.'); if (k && v) out[k] = v; });
     return out;
   }
-  function syncHash() { const e = encode(); history.replaceState(null, '', location.pathname + location.search + (e ? '#style=' + e : '')); }
+  function syncHash() { const e = [encode(), V.furn ? V.furn.encode() : ''].filter(Boolean).join(','); history.replaceState(null, '', location.pathname + location.search + (e ? '#style=' + e : '')); }
 
   /* ---------------- which styled surface is at a screen point / the centre of the view ---------------- */
   const rc = new T.Raycaster(), inBox = (p) => p.x > box.min.x && p.x < box.max.x && p.y > box.min.y && p.y < box.max.y && p.z > box.min.z && p.z < box.max.z;
@@ -150,7 +163,7 @@
       const mats = [].concat(h.object.material), m = mats[h.face && h.face.materialIndex] || mats[0];
       if (!m || m.transparent) continue;
       if (!inBox(h.point)) return null;
-      const s = Object.values(S).find((x) => x.m.name === m.name && m.userData.sty);
+      const s = Object.values(S).find((x) => (x.m.name === m.name || m.userData.styKey === x.key) && m.userData.sty);
       return s && s.options.length > 1 ? s.key : null;
     }
     return null;
@@ -399,6 +412,47 @@
     n._vis = 1; if (V.voice) V.voice.say('', false, 0);     // clear the "press to choose" message
     drawPicker();
   }
+  // the voice guide: open the styling window (headset board or page panel) at a surface; says whether it was open already
+  function dashboard(key) {
+    const vr = document.querySelector('a-scene').is('vr-mode'); if (!available()) return null;
+    if (V.furn) V.furn.close();
+    if (!vr) { const was = document.body.classList.contains('styling'); if (key) focus(key); else open(true); return was ? 'already open' : 'opened'; }
+    if (!picker) { openPicker(key); return picker ? 'opened' : null; }
+    if (key && choosable().some((s) => s.key === key)) { picker.key = key; picker.page = pageForCurrent(key); drawPicker(); }
+    return 'already open';
+  }
+  const closeAll = () => { open(false); closePicker(); };
+
+  /* ---------------- the option closest to any colour ("orange" on these walls = Terracotta) ---------------- */
+  function oklab(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
+    const l = Math.cbrt(.4122 * r + .5363 * g + .0515 * b), m = Math.cbrt(.2119 * r + .6807 * g + .1074 * b), s = Math.cbrt(.0883 * r + .2817 * g + .63 * b);
+    return [.2105 * l + .7936 * m - .0041 * s, 1.978 * l - 2.4286 * m + .4506 * s, .0259 * l + .7828 * m - .8087 * s];
+  }
+  // a real colour is matched by its hue first (a lighter or darker orange is still orange); black, white and grey by brightness
+  function colorGap(want, have) {
+    const a = oklab(want), b = oklab(have), c = Math.hypot(a[1], a[2]), grey = c < .035, w = Math.max(.4, 1 - (c - .035) * 7);      // pale shades: how light it is counts more
+    return grey ? Math.hypot(a[0] - b[0], 5 * Math.hypot(b[1], b[2])) : Math.hypot(w * (a[0] - b[0]), a[1] - b[1], a[2] - b[2]);
+  }
+  console.assert(colorGap('#FFA500', '#C47652') < colorGap('#FFA500', '#DCC7A6') && colorGap('#000000', '#4C4E51') < colorGap('#000000', '#34445F'), '[style] colour match');
+  const seen = {};                                           // option id -> the colour it stands for: its own strong tint, else the average of its texture
+  const shownColor = (o) => seen[o.id] || (seen[o.id] = !o.tex || (o.color && Math.hypot(...oklab(o.color).slice(1)) > .05) ? Promise.resolve(o.color || null) : new Promise((ok) => {
+    const t = setTimeout(() => ok(o.color || null), 4000);
+    withImg(o.tex, (img) => {
+      clearTimeout(t);
+      try {
+        const c = document.createElement('canvas'); c.width = c.height = 16; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 16, 16);
+        if (o.color) { x.globalCompositeOperation = 'multiply'; x.fillStyle = o.color; x.fillRect(0, 0, 16, 16); }
+        const d = x.getImageData(0, 0, 16, 16).data, m = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k] / 256;
+        ok('#' + m.map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''));
+      } catch (e) { ok(o.color || null); }
+    });
+  }));
+  async function closest(key, hex) {                        // -> { id, name, gap } or null
+    if (!S[key] || !/^#[0-9a-f]{6}$/i.test(hex || '')) return null;
+    const all = await Promise.all(S[key].options.filter((o) => !o.original).map(async (o) => { const c = await shownColor(o); return c && { id: o.id, name: o.name, gap: colorGap(hex, c) }; }));
+    return all.filter(Boolean).sort((a, b) => a.gap - b.gap)[0] || null;
+  }
   document.addEventListener('vstyle', () => picker && drawPicker());      // also when voice changes a finish
   function brushIcon() {                                     // round badge with a paintbrush, like the seat badge
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -468,7 +522,7 @@
   }
 
   if (qs.get('design')) loadSet(qs.get('design'));
-  V.style = { room: ROOM, surfaces: S, state, apply, parse, run, focus, encode, decode, loadSet, openPicker, available, get code() { return design && design.code; },
+  V.style = { room: ROOM, surfaces: S, state, apply, adopt, syncHash, postPicks, parse, run, focus, encode, decode, loadSet, openPicker, available, dashboard, closeAll, closest, inRoom, get openKey() { return picker && picker.key; }, ui: { plate, button, box2d, words }, get code() { return design && design.code; },
     // for the voice guide: what can be changed, and what a surface currently is
     catalogue: () => Object.values(S).filter((s) => s.options.length > 1).map((s) => ({ surface: s.key, label: s.label, current: (s.options.find((o) => o.id === state[s.key]) || {}).name, options: s.options.map((o) => o.name) })),
     describe: (matName, point) => { const s = Object.values(S).find((x) => x.m.name === matName); if (!s || !inBox(point) || state[s.key] === 'original') return null; return (s.options.find((o) => o.id === state[s.key]) || {}).name; },

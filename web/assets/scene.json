@@ -10,8 +10,8 @@
    ],
    "plants": "zones/ext_plants.glb",
    "lmax": {
-    "day": 16.2321,
-    "night": 16.4686
+    "day": 4.0,
+    "night": 4.0
    }
   },
   "gf": {
@@ -24,8 +24,8 @@
    ],
    "plants": "zones/gf_plants.glb",
    "lmax": {
-    "day": 11.2488,
-    "night": 11.3441
+    "day": 4.0,
+    "night": 4.0
    }
   },
   "ff": {
@@ -38,8 +38,8 @@
    ],
    "plants": "zones/ff_plants.glb",
    "lmax": {
-    "day": 11.1059,
-    "night": 11.2272
+    "day": 4.0,
+    "night": 4.0
    }
   },
   "sf": {
@@ -52,8 +52,8 @@
    ],
    "plants": "zones/sf_plants.glb",
    "lmax": {
-    "day": 7.9611,
-    "night": 7.9743
+    "day": 4.0,
+    "night": 4.0
    }
   },
   "site": {
@@ -66,8 +66,8 @@
    ],
    "plants": null,
    "lmax": {
-    "day": 2.5747,
-    "night": 0.0887
+    "day": 2.851,
+    "night": 0.1084
    }
   }
  },
@@ -76,5 +76,7 @@
   30.0,
   35.0
  ],
- "quick": false
+ "quick": false,
+ "doors": "zones/doors.glb",
+ "furniture": "furniture.json"
 }

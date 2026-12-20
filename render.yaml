@@ -20,3 +20,5 @@ services:
     envVars:
       - key: GEMINI_API_KEY     # set the value in the Render dashboard only; never commit it
         sync: false
+      - key: ADMIN_PASSWORD     # the admin board (admin.html) asks for this on the live site; set it in the Render dashboard only
+        sync: false

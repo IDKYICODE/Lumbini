@@ -25,11 +25,11 @@
     t.anisotropy = V.Q.aniso;
     return (texCache[path] = t);
   }
-  /* quality tier: strong phone GPUs (and desktops) get full-resolution lightmaps, 2K textures and relief maps, all as
+  /* quality tier: strong phone GPUs (and desktops with their own graphics card) get full-resolution lightmaps, 2K textures and relief maps, all as
      GPU-compressed KTX2 (Basis UASTC -> ASTC / BC7). ?q=high or ?q=low overrides. */
   const TRANSCODER = 'https://cdn.jsdelivr.net/npm/three@0.173.0/examples/jsm/libs/basis/';
   function strongGPU(gpu) {
-    if (!mobile) return true;
+    if (!mobile) return /NVIDIA|GeForce|RTX|Quadro|Radeon (RX|Pro)|Apple|\bArc\b/i.test(gpu);    // laptop integrated graphics: the 230 MB high tier stutters
     if (/Apple|Immortalis|Xclipse/i.test(gpu)) return true;
     const a = /Adreno\D*(\d{3})/i.exec(gpu); if (a) { const n = +a[1]; return (n >= 640 && n < 700) || n >= 720; }
     const m = /Mali-G(\d+)/i.exec(gpu); if (m) { const n = +m[1]; return (n >= 76 && n < 100) || n >= 710; }
@@ -78,12 +78,33 @@
   }
   const loadTex = (path, srgb) => new Promise((res, rej) => texLoader.load(path, (t) => { t.flipY = false; t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace; res(t); }, undefined, rej));
 
+
+  /* Blender's display transform (AgX, Medium High Contrast), which the house was lit and judged in: three's AgX has no look
+     and other primaries, so wood went pinkish and everything paler. Constants fitted to Blender's own output (mean error 2/255). */
+  (function () {
+    const c = T.ShaderChunk.tonemapping_pars_fragment, i = c.indexOf('vec3 AgXToneMapping('), j = c.indexOf('vec3 NeutralToneMapping(');
+    if (i < 0 || j < i || /[?&]agx0/.test(location.search)) return;
+    T.ShaderChunk.tonemapping_pars_fragment = c.slice(0, i) + `vec3 AgXToneMapping( vec3 color ) {
+  const mat3 A = mat3(vec3(2.88911, 0.18488, 0.26226), vec3(0.01076, 2.46483, 0.16011), vec3(0.18602, 0.44329, 2.63493));
+  const mat3 B = mat3(vec3(1.08788, -0.04308, -0.15198), vec3(0.02409, 1.18735, -0.08741), vec3(-0.05416, -0.08678, 1.30001));
+  color = log2( max( A * ( LINEAR_SRGB_TO_LINEAR_REC2020 * ( color * toneMappingExposure ) ), 1e-10 ) );
+  color = agxDefaultContrastApprox( clamp( ( color + 12.47393 ) / 16.5, 0.0, 1.0 ) );
+  color = B * pow( max( color * 0.75738 + 0.2201, 0.0 ), vec3( 2.90039 ) );
+  return clamp( LINEAR_REC2020_TO_LINEAR_SRGB * pow( max( color, 0.0 ), vec3( 2.2 ) ), 0.0, 1.0 );
+}
+` + c.slice(j);
+  })();
+
   /* ---------------- shader patches ---------------- */
   // gloss: box-projected cube reflection with a Schlick fresnel, added on top of the unlit + lightmapped colour
+  // rough surfaces read a blurred level of the capture; metals replace their flat colour by the tinted reflection; on strong
+  // computers the polished floor you stand on gets a true mirror image (mirrorPass), so furniture and lamps stand on it
+  const blank = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
+  const MIR = { uMir: { value: blank }, uMirOn: { value: 0 }, uMirY: { value: 0 }, uMirMat: { value: new T.Matrix4() } };
   function patchGloss(mat, probe, gloss) {
     mat.envMap = probe.tex; mat.combine = T.AddOperation; mat.reflectivity = 0;
     const box = probe.box3, at = probe.pos;
-    mat.userData.gl = { uGloss: { value: gloss }, uBoxMin: { value: box.min.clone() }, uBoxMax: { value: box.max.clone() }, uProbePos: { value: at.clone() } };
+    mat.userData.gl = { uGloss: { value: gloss }, uBoxMin: { value: box.min.clone() }, uBoxMax: { value: box.max.clone() }, uProbePos: { value: at.clone() }, uRough: { value: mat.userData.rough || 0 }, uMetal: { value: mat.userData.metal || 0 }, uLods: { value: Math.log2(V.Q.probeSize) }, ...MIR };
     patchSurface(mat);
   }
   /* relief: the tangent frame comes from screen-space derivatives (no tangents in the mesh); the normal map tilts a
@@ -92,14 +113,14 @@
     const d = mat.userData, det = d.det, gl = d.gl, sty = d.sty;
     if (!det && !gl && !sty) return;
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, gl || { uGloss: { value: 0 }, uBoxMin: { value: new T.Vector3() }, uBoxMax: { value: new T.Vector3() }, uProbePos: { value: new T.Vector3() } }, { uTime: V.U.time });
+      Object.assign(sh.uniforms, gl || { uGloss: { value: 0 }, uBoxMin: { value: new T.Vector3() }, uBoxMax: { value: new T.Vector3() }, uProbePos: { value: new T.Vector3() }, uRough: { value: 0 }, uMetal: { value: 0 }, uLods: { value: 0 }, ...MIR }, { uTime: V.U.time });
       if (det) Object.assign(sh.uniforms, { uDet: { value: det.tex }, uRelief: { value: det.s } });
       if (sty) Object.assign(sh.uniforms, sty.u);           // shared object: every clone follows one style change
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN;')
         .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * normal);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uGloss; uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbePos; uniform float uTime;' +
+        .replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float uGloss; uniform float uRough; uniform float uMetal; uniform float uLods; uniform sampler2D uMir; uniform float uMirOn; uniform float uMirY; uniform mat4 uMirMat; uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbePos; uniform float uTime;' +
           (det ? '\nuniform sampler2D uDet; uniform float uRelief;' : '') +
           (sty ? '\nuniform vec3 uSMin; uniform vec3 uSMax; uniform float uSOn; uniform vec3 uSColor; uniform sampler2D uSMap; uniform float uSHasMap; uniform vec2 uSRep; uniform sampler2D uSNor; uniform float uSHasNor; uniform float uSGloss; uniform float uSKeep;' : ''))
         .replace('#include <map_fragment>', `#include <map_fragment>
@@ -108,8 +129,11 @@
   if (uSOn > 0.5 && all(greaterThan(vWP, uSMin)) && all(lessThan(vWP, uSMax))) {
     inS = 1.0;
     vec3 sc = uSColor;
+#ifdef USE_MAP
     if (uSHasMap > 0.5) sc *= texture2D(uSMap, vMapUv * uSRep).rgb;
-    else sc *= mix(vec3(0.37), diffuseColor.rgb / max(diffuse, vec3(1e-3)), uSKeep);   // re-tint keeps the surface's own texture (plaster); flat (uSKeep 0) paints over wood at the same brightness plaster has
+    else
+#endif
+    sc *= mix(vec3(0.37), diffuseColor.rgb / max(diffuse, vec3(1e-3)), uSKeep);   // re-tint keeps the surface's own texture (plaster); flat (uSKeep 0) paints over wood at the same brightness plaster has
     diffuseColor.rgb = sc;
   }
 #endif`)
@@ -145,13 +169,21 @@
   vec3 tF = max(tA, tB);
   float tHit = min(min(tF.x, tF.y), tF.z);
   vec3 dirP = (vWP + Rr * tHit) - uProbePos;
-  vec3 envC = textureCube(envMap, vec3(flipEnvMap * dirP.x, dirP.yz)).rgb;
+  float spread = uRough * clamp(tHit * 0.35, 0.25, 1.0);                  // a reflection is sharp where things touch and softens with distance
+  vec3 envC = textureLod(envMap, vec3(flipEnvMap * dirP.x, dirP.yz), spread * uLods).rgb;
+  #ifndef IS_WATER
+  if (uMirOn > 0.5 && abs(vWP.y - uMirY) < 0.04 && Nd.y > 0.7) {
+    vec4 mp = uMirMat * vec4(vWP, 1.0); vec2 muv = mp.xy / mp.w + (Nn.xz - normalize(vWN).xz) * 0.04;
+    if (muv.x > 0.0 && muv.x < 1.0 && muv.y > 0.0 && muv.y < 1.0) envC = textureLod(uMir, muv, uRough * 7.0).rgb;
+  }
+  #endif
   float g0 = uGloss;
   #ifdef USE_STYLE
     g0 = mix(uGloss, uSGloss, inS);
   #endif
   float fr = g0 * (0.04 + 0.96 * pow(1.0 - clamp(dot(-Vd, Nn), 0.0, 1.0), 5.0));
-  outgoingLight += envC * fr;
+  vec3 F0 = diffuseColor.rgb;
+  outgoingLight = mix(outgoingLight + envC * fr, outgoingLight * 0.25 + envC * mix(F0, vec3(1.0), fr), uMetal);
 #endif`);
     };
     mat.customProgramCacheKey = () => 'surf' + (gl ? 'g' : '') + (d.water ? 'w' : '') + (det ? 'd' : '') + (sty ? 's' : '');
@@ -186,7 +218,7 @@
       m = new T.MeshBasicMaterial({ color: srcColor(u.tint, '#DDE8EE').multiplyScalar(.35), transparent: true, opacity: .14, depthWrite: false, side: T.DoubleSide });
       m.userData.glossWant = .9;
     } else if (k === 'water') {
-      m = new T.MeshBasicMaterial({ color: srcColor('#2E7F94'), transparent: true, opacity: .82, depthWrite: false, side: T.DoubleSide });
+      m = new T.MeshBasicMaterial({ color: srcColor('#5B9CAB'), transparent: true, opacity: .82, depthWrite: false, side: T.DoubleSide });
       m.userData.glossWant = 1; m.userData.water = true;
     } else if (k === 'alpha') {          // garden tree cards: flat sun tone, swaying
       m = new T.MeshBasicMaterial({ map, color: new T.Color('#D1DBC6'), alphaTest: .5, side: T.DoubleSide });
@@ -194,7 +226,7 @@
     } else {     // std + cut: lightmapped
       m = new T.MeshBasicMaterial({ map, color: srcColor(u.tint), side: k === 'cut' ? T.DoubleSide : side, alphaTest: k === 'cut' ? .5 : 0 });
       if (zone.light) { m.lightMap = zone.light; m.lightMapIntensity = zone.lmax * Math.PI * (V.exposure || 1); m.userData.zone = zone.name; V.lightMats.push(m); }
-      if (u.gloss > 0) m.userData.glossWant = u.gloss;
+      if (u.gloss > 0) { m.userData.glossWant = u.gloss; m.userData.rough = u.rough || 0; m.userData.metal = u.metal || 0; }
       const nm = u.tex && V.hqNor && V.hqNor[u.tex.replace(/\.\w+$/, '')];
       if (nm) { m.userData.det = { tex: nm, s: parseFloat(qs.get('relief') || '.7') }; patchSurface(m); }
     }
@@ -207,12 +239,42 @@
   V.plantMeshes = [];
   function plantMaterial(src, outdoor) {
     const u = src.userData || {};
-    const m = new T.MeshBasicMaterial({ map: u.tex ? tex('assets/tex/' + u.tex) : null, color: new T.Color(u.tex ? '#ffffff' : (u.tint || '#ffffff')),
+    const m = new T.MeshBasicMaterial({ map: u.tex ? tex('assets/tex/' + u.tex) : null, color: srcColor(u.tint),
       vertexColors: true, alphaTest: u.k === 'cut' ? .5 : 0, side: T.DoubleSide });
     m.color.multiplyScalar(V.exposure || 1);
     if (outdoor) patchSway(m);
+    else if (u.k === 'std' && (!mobile || V.Q.hq)) {                       // furniture: reflections and cloth / leather / wood relief
+      if (u.gloss > 0) { m.userData.glossWant = u.gloss; m.userData.rough = u.rough || 0; m.userData.metal = u.metal || 0; }
+      const nm = u.tex && V.hqNor && V.hqNor[u.tex.replace(/\.\w+$/, '')];
+      if (nm) { m.userData.det = { tex: nm, s: parseFloat(qs.get('relief') || '.7') }; patchSurface(m); }
+    }
     m.name = src.name; m.userData.k = 'plant'; if (u.tex) m.userData.texName = u.tex.replace(/\.\w+$/, '');
     return m;
+  }
+  V.takePlants = (scene, zn, root) => takePlants(scene, zn, root);
+  // The lounge mural was baked 15 cm past the Bedroom 2 door frame: crop it to the wall, picture centred, light kept in place.
+  // ponytail: goes away by itself after the next full bake (villa.py places it right, so nothing is past the edge)
+  function trimMural(meshes, root) {
+    const m = meshes.find((o) => o.material.name === 'mural'), EDGE = 8.862; if (!m) return;
+    m.updateWorldMatrix(true, false);
+    const g = m.geometry, P = g.attributes.position, inv = m.matrixWorld.clone().invert(), v = [0, 1, 2, 3].map((k) => new T.Vector3().fromBufferAttribute(P, k).applyMatrix4(m.matrixWorld));
+    const lo = Math.min(...v.map((q) => q.x)), hi = Math.max(...v.map((q) => q.x)); if (P.count !== 4 || hi <= EDGE + .01) return;
+    const keep = (EDGE - lo) / (hi - lo), far = v.map((q, k) => k).filter((k) => v[k].x > hi - .01), near = v.map((q, k) => k).filter((k) => v[k].x < lo + .01), L = g.attributes.uv1, U = g.attributes.uv;
+    far.forEach((k) => {
+      const n = near.find((j) => Math.abs(v[j].y - v[k].y) < .01), p = v[k].clone().setX(EDGE).applyMatrix4(inv); P.setXYZ(k, p.x, p.y, p.z);
+      if (L) L.setXY(k, L.getX(n) + (L.getX(k) - L.getX(n)) * keep, L.getY(n) + (L.getY(k) - L.getY(n)) * keep);
+    });
+    for (let k = 0; k < 4; k++) U.setX(k, .5 + (U.getX(k) - .5) * keep);
+    [P, U, L].forEach((q) => q && (q.needsUpdate = true)); g.computeBoundingBox(); g.computeBoundingSphere();
+    // the bare wall above the door frame, where the mural hung, has no light of its own: a strip of the same wall, lit like the wall beside it
+    const top = Math.max(...v.map((q) => q.y)), z = v[0].z, X1 = EDGE + .1, rows = [top - .53, top - .28, top + .02], rc = new T.Raycaster(), hits = rows.map((y) => {
+      rc.set(new T.Vector3(X1 + .02, Math.max(top - .42, Math.min(y, top - .02)), z - .4), new T.Vector3(0, 0, 1)); rc.far = .6; return rc.intersectObjects(meshes, false).find((h) => h.uv1 && /^paint/.test(h.object.material.name)); });
+    if (hits.some((h) => !h)) return;
+    const b = new T.BufferGeometry(), pos = [], uv = [], uv1 = [], nor = [], idx = [];
+    rows.forEach((y, i) => [EDGE - .01, X1].forEach((x) => { pos.push(x, y, z + .002); uv.push(hits[i].uv.x, hits[i].uv.y); uv1.push(hits[i].uv1.x, hits[i].uv1.y); nor.push(0, 0, -1); }));
+    for (let i = 0; i < 4; i += 2) idx.push(i, i + 2, i + 1, i + 1, i + 2, i + 3);
+    b.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); b.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); b.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); b.setAttribute('uv1', new T.Float32BufferAttribute(uv1, 2)); b.setIndex(idx);
+    const q = new T.Mesh(b, hits[0].object.material); q.name = 'wall patch'; root.add(q); meshes.push(q);
   }
   function takePlants(scene, zn, root) {
     const outdoor = zn === 'ext' || zn === 'site', cache = new Map();
@@ -221,11 +283,14 @@
       const g = o.geometry, d0 = g.getAttribute('_lday'), n0 = g.getAttribute('_lnight');
       if (!d0) return;
       // compressed files may store these quantized or interleaved: read them back as plain floats
-      const f32 = (a) => { const out = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = a.getComponent(i, k); return out; };
-      const day = { array: f32(d0), itemSize: d0.itemSize }, night = n0 ? { array: f32(n0) } : null;
+      // (tools/pack.mjs stores 8 bits a channel: light = v ^ 2.4 * lmax)
+      const lmax = o.userData.lmax || (o.parent && o.parent.userData.lmax), dec = lmax && Float32Array.from({ length: 256 }, (_, v) => (v / 255) ** 2.4);
+      const f32 = (a, top) => { const out = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) { const v = a.getComponent(i, k); out[i * a.itemSize + k] = dec && k < 3 ? dec[Math.round(v * 255)] * top : v; } return out; };
+      const day = { array: f32(d0, lmax && lmax[0]), itemSize: d0.itemSize }, night = n0 ? { array: f32(n0, lmax && lmax[1]) } : null;
       g.deleteAttribute('_lday'); if (n0) g.deleteAttribute('_lnight');
       g.setAttribute('color', new T.BufferAttribute(day.array.slice(), day.itemSize));
-      if (!cache.has(o.material.name)) cache.set(o.material.name, plantMaterial(o.material, outdoor));
+      if (!cache.has(o.material.name)) cache.set(o.material.name, o.material.name === 'poolWater' && V.poolMaterial ? V.poolMaterial() : plantMaterial(o.material, outdoor));
+      if (o.material.name === 'poolWater' && V.poolMesh) V.poolMesh(o);
       o.material = cache.get(o.material.name);
       o.matrixAutoUpdate = false; o.updateMatrix();
       V.plantMeshes.push({ mesh: o, zone: zn, light: { day: day.array, night: night ? night.array : day.array } });
@@ -298,11 +363,18 @@
         zone.meshes.push(o);
       });
       take(g.scene); root.add(g.scene);
+      if (zn === 'ff') trimMural(zone.meshes, root);
       if (fx) { take(fx.scene); root.add(fx.scene); }
       if (pl) { takePlants(pl.scene, zn, root); pl.scene.traverse((o) => o.isMesh && zone.meshes.push(o)); }
       V.zones[zn] = zone;
       progress('Furnishing ' + ({ ext: 'the garden', gf: 'the ground floor', ff: 'the first floor', sf: 'the second floor' }[zn] || zn), .1 + .7 * (++done / names.length));
     }));
+    if (scene.doors && V.doors) {
+      const g = await retry(scene.doors, () => loader.loadAsync('assets/' + scene.doors)); g.scene.updateMatrixWorld(true);
+      g.scene.traverse((o) => { if (o.isMesh && o.material.userData.k === 'glass') { o.geometry.deleteAttribute('_lday'); o.geometry.deleteAttribute('_lnight'); o.material = buildMaterial(o.material, {}); o.renderOrder = 5; } });
+      takePlants(g.scene, 'doors', new T.Group()); V.doors.attach(g.scene, root);
+    }
+    if (scene.furniture && V.furn) await V.furn.load(loader, root, scene.furniture).catch((e) => console.warn('[villa] furniture choices failed', e));
     if (layout.lamps && layout.lamps.length) root.add(V.glows = makeGlows(layout.lamps));
     // sky: tone-mapped HDRI on a big sphere; clouds drift slowly
     const sky = new T.Mesh(new T.SphereGeometry(800, 48, 24), new T.MeshBasicMaterial({ map: await retry('assets/sky.jpg', () => loadTex('assets/sky.jpg', true)), side: T.BackSide, depthWrite: false, fog: false, toneMapped: false }));
@@ -378,8 +450,38 @@
       });
       g.setIndex(newIdx); m.material = mats;
     }
-    V.probes = P; V.glossMeshes = gloss;
+    V.probes = P; V.glossMeshes = gloss; if (V.poolProbe) V.poolProbe(P.find((p) => p.name === 'terrace'));
     console.log('[villa] probes', P.length, 'glossy meshes', gloss.length);
+  }
+
+  /* the floor as a mirror: the scene seen from below the floor, drawn at half size just before each frame (computers with
+     a real graphics card only; phones and headsets keep the room captures). ?mirror=0 turns it off. */
+  function mirrorSetup(renderer, scene3) {
+    if (mobile || !strongGPU(V.Q.gpu) || qs.get('mirror') === '0') return;
+    const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, samples: 2 });
+    const cam = new T.PerspectiveCamera(), flip = new T.Matrix4(), size = new T.Vector2(), plane = new T.Plane(), p4 = new T.Vector4(), q = new T.Vector4(), eye = new T.Vector3(); let busy = false;
+    cam.matrixAutoUpdate = false; cam.matrixWorldAutoUpdate = false;
+    scene3.onBeforeRender = (r, sc, view, target) => {
+      if (busy || target || r.xr.isPresenting || !V.nav || !V.nav.ready) return;
+      const y = V.nav.LZ[V.nav.levelOf(V.nav.z)]; eye.setFromMatrixPosition(view.matrixWorld); MIR.uMirOn.value = 0;
+      if (eye.y < y + .05 || V.nav.levelOf(V.nav.z) === 0) return;
+      r.getDrawingBufferSize(size).multiplyScalar(.5).floor(); if (rt.width !== size.x || rt.height !== size.y) rt.setSize(size.x, size.y);
+      // mirrored view: reflect the camera in the floor, then flip its own x so triangles keep their winding
+      flip.set(1, 0, 0, 0, 0, -1, 0, 2 * y, 0, 0, 1, 0, 0, 0, 0, 1);
+      cam.matrixWorld.multiplyMatrices(flip, view.matrixWorld).multiply(new T.Matrix4().makeScale(-1, 1, 1)); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+      cam.projectionMatrix.copy(view.projectionMatrix);
+      // cut away everything below the floor (oblique near plane)
+      plane.set(new T.Vector3(0, 1, 0), -(y + .004)).applyMatrix4(cam.matrixWorldInverse); p4.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant);
+      const m = cam.projectionMatrix.elements; q.set((Math.sign(p4.x) + m[8]) / m[0], (Math.sign(p4.y) + m[9]) / m[5], -1, (1 + m[10]) / m[14]);
+      p4.multiplyScalar(2 / p4.dot(q)); m[2] = p4.x; m[6] = p4.y; m[10] = p4.z + 1; m[14] = p4.w; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+      MIR.uMirMat.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+      busy = true; MIR.uMir.value = blank; const mk = V.nav.markers, ov = [V.nav.fadeMesh, V.nav.vigMesh, V.nav.ret].map((o) => [o, o.visible]); const was = mk.visible; mk.visible = false; ov.forEach(([o]) => (o.visible = false));
+      const xr = r.xr.enabled, auto = sc.matrixWorldAutoUpdate; r.xr.enabled = false; sc.matrixWorldAutoUpdate = false;
+      r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.setRenderTarget(null);
+      r.xr.enabled = xr; sc.matrixWorldAutoUpdate = auto; mk.visible = was; ov.forEach(([o, v]) => (o.visible = v)); busy = false;
+      MIR.uMir.value = rt.texture; MIR.uMirY.value = y; MIR.uMirOn.value = 1;
+    };
+    V.mirror = rt;
   }
 
   // refresh some probes by name (after a style change), on the live scene
@@ -415,8 +517,9 @@
     })));
     V.plantMeshes.forEach((p) => { const a = p.mesh.geometry.getAttribute('color'); a.array.set(p.light[mood] || p.light.day); a.needsUpdate = true; });
     V.sky.material.map = V.skies[mood]; V.sky.material.color.setScalar(mood === 'day' ? 1 : .9);
+    if (V.poolU) V.poolU.uNight.value = mood === 'day' ? 0 : 1;
     if (V.glows) V.glows.children.forEach((p) => (p.material.opacity = mood === 'day' ? .22 : .85));
-    const r = sceneEl.renderer; r.toneMappingExposure = (V.tmBase || 1.15) * (mood === 'day' ? 1 : (V.nightGain || 1.6));
+    const r = sceneEl.renderer; r.toneMappingExposure = (V.tmBase || 1) * (mood === 'day' ? 1 : (V.nightGain || 1.6));
     recapture(r, sceneEl.object3D);
     document.body.classList.toggle('dusk', mood !== 'day');
     sceneEl.emit('mood', { mood });
@@ -484,12 +587,12 @@
           const r = sceneEl.renderer;
           document.querySelectorAll('[data-aframe-default-light]').forEach((n) => n.remove());
           r.toneMapping = T.AgXToneMapping !== undefined && !qs.has('aces') ? T.AgXToneMapping : T.ACESFilmicToneMapping;
-          V.tmBase = parseFloat(qs.get('tm') || '1.15'); V.nightGain = parseFloat(qs.get('ng') || '.9');
+          V.tmBase = parseFloat(qs.get('tm') || '1'); V.nightGain = parseFloat(qs.get('ng') || '1.15');
           r.toneMappingExposure = V.tmBase;
           progress('Polishing the marble', .9);
           setTimeout(() => {
             if (V.beforeProbes) try { V.beforeProbes(r); } catch (e) { console.warn('[villa] style setup failed', e); }
-            if (!V.Q.noProbes) captureProbes(r, sceneEl.object3D);
+            if (!V.Q.noProbes) { captureProbes(r, sceneEl.object3D); mirrorSetup(r, sceneEl.object3D); }
             console.log('[villa] ready in', Math.round(performance.now() - t0), 'ms');
             V.checkGPU(r); setTimeout(() => V.checkGPU(r), 4000);     // uploads finish over the first frames
             if (qs.get('why')) console.warn('[villa] standard quality after', qs.get('why'));

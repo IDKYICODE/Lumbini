@@ -23,6 +23,12 @@ await j('/api/sets/' + set.code, { method: 'PUT', headers: { 'content-type': 'ap
   wood: { items: [], original: true, first: 'original' }, sofa: { items: ['v_navy', 'leather'], original: false, first: 'v_navy' },
   floor: { items: ['oakplanks', 'test_blue_stone'], original: true, first: 'original' } } }) });
 console.log('presentation', set.code);
+// 2b. furniture: hide one alternative; the relay stores it, serves it, and refuses picks of hidden pieces
+const cur0 = await j('/api/sets/' + set.code);
+await j('/api/sets/' + set.code, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client: 'Test family', surfaces: cur0.surfaces ? Object.fromEntries(Object.entries(cur0.surfaces).map(([k, v]) => [k, { items: v.items.map((i) => i.id), original: v.original, first: v.first }])) : {}, hide: ['master_bed.2', 'bad key!'] }) });
+const hid = await j('/api/sets/' + set.code); check(JSON.stringify(hid.hide) === '["master_bed.2"]', 'relay keeps only valid hidden choices', hid.hide);
+await j('/api/sets/' + set.code + '/picks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ picks: { f_master_bed: 2, f_dining: 1 } }) });
+const pk = (await j('/api/sets/' + set.code)).picks; check(pk.f_dining === 1 && !('f_master_bed' in pk), 'hidden furniture pick refused, allowed one kept', pk);
 
 const browser = await chromium.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true, args: ['--use-angle=d3d11', '--ignore-gpu-blocklist'] });
 // 3. the admin board
@@ -33,7 +39,7 @@ check((await admin.$$('.card')).length === items.length, 'library shows every it
 await admin.screenshot({ path: out + 'admin_library.png' });
 await admin.click('nav.tabs button[data-tab="pres"]'); await admin.waitForSelector('#presList button');
 await admin.click(`#presList button:has-text("${set.code}")`); await admin.waitForSelector('.opt');
-check((await admin.$$('.opt[aria-pressed="true"]')).length === 7, 'editor shows the 7 ticked options', (await admin.$$('.opt[aria-pressed="true"]')).length);
+check((await admin.$$('.opt:not([data-furn])[aria-pressed="true"]')).length === 7, 'editor shows the 7 ticked options', (await admin.$$('.opt:not([data-furn])[aria-pressed="true"]')).length);
 // 4. the tour with the code: only the ticked options
 const tour = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 tour.on('pageerror', (e) => console.log('[tour pageerror]', e.message));
@@ -73,7 +79,7 @@ await pop.waitForFunction(() => document.body && document.body.classList.contain
 check(await pop.evaluate(() => getComputedStyle(document.getElementById('styleBtn')).display !== 'none'), 'Open tour: the Style button is there');
 check(await pop.evaluate((id) => !V.style.surfaces.walls.options.some((o) => o.id === id), firstId), 'Open tour: the unticked option was saved before opening (not offered)', firstId);
 // nothing ticked: Open tour refuses and says why
-for (let i = 0; i < 400 && (await admin.$$('.opt[aria-pressed="true"]')).length; i++) { await (await admin.$('.opt[aria-pressed="true"]')).click(); }
+for (let i = 0; i < 400 && (await admin.$$('.opt:not([data-furn])[aria-pressed="true"]')).length; i++) { await (await admin.$('.opt:not([data-furn])[aria-pressed="true"]')).click(); }
 await admin.click('#open'); await admin.waitForTimeout(400);
 check(/Tick at least one/.test(await admin.textContent('#toast')), 'Open tour with nothing ticked says so', (await admin.textContent('#toast')).trim());
 await j('/api/sets/' + code2, { method: 'DELETE' });

@@ -3,7 +3,7 @@
 Run:  blender -b build/villa.blend -P blender/navgrid.py
 For every 8 cm column of the site, rays are cast downward through ALL geometry, giving the solid intervals in that
 column. A surface is walkable when its top faces up, has 1.9 m of free headroom, can be reached from a teleport spot
-by steps of at most 25 cm, and a body of radius 22 cm fits around it. Writes web/assets/nav.bin (gzip) + nav.json:
+by steps of at most 25 cm, and a body of radius 12 cm fits around it (the 8 cm cells add a little more). Writes web/assets/nav.bin (gzip) + nav.json:
   K layers of uint16 heights in mm (0 = none), then one uint8 per cell with a 'see across at eye height' bit per level.
 Teleport spots that do not sit on walkable floor are moved to the nearest walkable cell (layout.json is updated).
 """
@@ -17,8 +17,8 @@ from mathutils.bvhtree import BVHTree
 ROOT = Path(bpy.data.filepath).parents[1]
 OUT, WEB = ROOT / 'build', ROOT / 'web' / 'assets'
 L = json.load(open(OUT / 'layout.json')); LZ = L['levelsZ']
-CELL, X0, Y0, X1, Y1 = .08, -5.0, -6.0, 21.0, 21.0
-HEAD, STEP, RAD, K = 1.9, .25, .22, 4
+CELL, X0, Y0, X1, Y1 = .08, -2.0, -6.0, 23.6, 22.4
+HEAD, STEP, RAD, K = 1.9, .25, .12, 4
 NX, NY = int(round((X1 - X0) / CELL)), int(round((Y1 - Y0) / CELL))
 t0 = time.time()
 log = lambda *a: print(f'[nav {time.time() - t0:6.1f}s]', *a, flush=True)
@@ -26,7 +26,7 @@ log = lambda *a: print(f'[nav {time.time() - t0:6.1f}s]', *a, flush=True)
 # ---- one BVH of everything solid (tree leaf cards and the sky are ignored)
 bm = bmesh.new()
 for o in bpy.data.objects:
-    if o.type != 'MESH' or o.name.endswith('_fx') or o.name.startswith('sky'): continue
+    if o.type != 'MESH' or o.name.endswith('_fx') or o.name.startswith(('sky', 'dor_')) or o.get('opt', 0) > 0: continue      # doors move: the viewer blocks them while they are shut
     me = o.data.copy(); me.transform(o.matrix_world); bm.from_mesh(me); bpy.data.meshes.remove(me)
 bmesh.ops.triangulate(bm, faces=bm.faces)
 tree = BVHTree.FromBMesh(bm)
@@ -36,7 +36,7 @@ log('bvh', len(bm.faces), 'triangles')
 TOP = 14.0
 def column(x, y):
     hits, z = [], TOP
-    for _ in range(40):
+    for _ in range(400):            # stacked shelves above can use dozens of hits before the floor below
         loc, nor, idx, d = tree.ray_cast(Vector((x, y, z)), Vector((0, 0, -1)))
         if loc is None: break
         hits.append((loc.z, nor.z)); z = loc.z - 1e-4

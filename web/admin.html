@@ -140,7 +140,7 @@
 <script>
 (() => {
   const LOCAL = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
-  const RELAY = new URLSearchParams(location.search).get('relay') || (LOCAL ? `http://${location.hostname}:8091` : 'https://vana-villa-relay.onrender.com');
+  const RELAY = new URLSearchParams(location.search).get('relay') || (LOCAL ? (location.protocol === 'https:' ? `https://${location.host}/relay` : `http://${location.hostname}:8091`) : 'https://vana-villa-relay.onrender.com');
   const KEY = (() => { try { return sessionStorage.getItem('adminKey') || ''; } catch (_) { return ''; } })();
   const $ = (id) => document.getElementById(id);
   const api = async (path, opts = {}) => {
@@ -313,10 +313,33 @@
       sel.value = x.first; sel.onchange = () => (x.first = sel.value);
       d.appendChild(f); $('surfs').appendChild(d);
     });
+    furnitureEditor();
     live();
   }
+  // furniture choices (assets/furniture.json): today's piece is always offered, the alternatives can be hidden per client
+  let FURN = null;
+  async function furnitureEditor() {
+    if (!FURN) { try { FURN = (await (await fetch('assets/furniture.json', { cache: 'no-cache' })).json()).spots; } catch (_) { FURN = []; } }
+    if (!FURN.length || !cur) return;
+    cur.hide = cur.hide || [];
+    const d = document.createElement('div'); d.className = 'surf'; d.id = 'furnSurf';
+    d.innerHTML = '<h3>Furniture choices<span>today\'s piece is always offered; untick an alternative to hide it</span></h3>';
+    FURN.forEach((s) => {
+      const row = document.createElement('div'); row.className = 'opts'; row.style.marginBottom = '10px';
+      row.innerHTML = `<div style="width:120px;font-size:12px;color:var(--muted);align-self:center">${esc(s.room)} · ${esc(s.key.replace(/_/g, ' '))}</div>`;
+      s.choices.forEach((c, k) => {
+        const id = s.key + '.' + k, b = document.createElement('button'); b.className = 'opt'; b.dataset.furn = id;
+        b.setAttribute('aria-pressed', k === 0 || !cur.hide.includes(id)); if (k === 0) b.disabled = true;
+        b.innerHTML = `<div class="s" style="background-image:url('assets/${c.thumb}')"></div>${esc(s.labels[k])}`;
+        b.onclick = () => { const i = cur.hide.indexOf(id); if (i >= 0) cur.hide.splice(i, 1); else cur.hide.push(id); renderEditor(); };
+        row.appendChild(b);
+      });
+      d.appendChild(row);
+    });
+    $('surfs').appendChild(d);
+  }
   async function saveSet(quiet) {
-    try { await api('/api/sets/' + cur.code, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client: cur.client, surfaces: cur.surfaces }) }); if (quiet !== true) toast('Saved: the tour shows these options now'); loadList(); return true; }
+    try { await api('/api/sets/' + cur.code, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client: cur.client, surfaces: cur.surfaces, hide: cur.hide || [] }) }); if (quiet !== true) toast('Saved: the tour shows these options now'); loadList(); return true; }
     catch (e) { toast('Save failed: ' + e.message); return false; }
   }
   // live: what the client has chosen in the tour right now
@@ -325,7 +348,7 @@
     try {
       const r = await api('/api/sets/' + cur.code), picks = r.picks || {};
       document.querySelectorAll('.opt').forEach((b) => b.classList.toggle('live', Object.values(picks).includes(b.dataset.id)));
-      const names = Object.entries(picks).filter(([, id]) => id !== 'original').map(([k, id]) => (CAT.items.find((i) => i.id === id) || {}).name || id);
+      const names = Object.entries(picks).filter(([, id]) => id !== 'original').map(([k, id]) => { const f = /^f_(.+)$/.exec(k), s = f && (FURN || []).find((x) => x.key === f[1]); return s ? s.labels[id] + ' ' + s.key.split('_').pop() : (CAT.items.find((i) => i.id === id) || {}).name || id; });
       $('live').innerHTML = r.picked ? `In the tour now: <b>${names.length ? esc(names.join(', ')) : 'as designed'}</b><br><small>updated ${new Date(r.picked).toLocaleTimeString()}</small>` : 'Not opened in the tour yet';
     } catch (_) {}
   }

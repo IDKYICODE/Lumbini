@@ -31,23 +31,24 @@ check(await page.evaluate(() => getComputedStyle(document.getElementById('tourBt
 // 2. moves on by itself
 await page.waitForFunction(() => V.tour.stop === 'Entrance' && V.nav.spotIdx === V.layout.spots.findIndex((s) => s.name === 'Entrance'), null, { timeout: 20000 });
 check(true, 'moved to the Entrance on its own');
-// 3. drawing room: size shown the first time
-await page.waitForFunction(() => V.tour.stop === 'Drawing room' && V.tour.phase === 'wait', null, { timeout: 30000 });
+// 3. drawing hall: size shown the first time
+await page.waitForFunction(() => V.tour.stop === 'Drawing hall' && V.tour.phase === 'wait', null, { timeout: 30000 });
 check(await page.evaluate(() => __dims.length > 0), 'room size shown on arrival', await page.evaluate(() => __dims));
-await page.screenshot({ path: out + 'tour_drawing.png' });
+await page.screenshot({ path: out + 'tour_hall.png' });
 // 4. asking the guide holds the tour (the guide's state is faked here: no Gemini call)
 await page.evaluate(() => { window.__asking = true; Object.defineProperty(V.agent, 'active', { get: () => window.__asking, configurable: true }); });
 await page.waitForTimeout(4000);
-check(await page.evaluate(() => V.tour.stop === 'Drawing room'), 'waits while the visitor asks', await page.evaluate(() => V.tour.stop));
+check(await page.evaluate(() => V.tour.stop === 'Drawing hall'), 'waits while the visitor asks', await page.evaluate(() => V.tour.stop));
 check(await page.evaluate(() => /ask/.test(document.getElementById('tourNext').textContent)), 'bar says it is waiting', await page.evaluate(() => document.getElementById('tourNext').textContent));
 await page.evaluate(() => { window.__asking = false; });
 await page.waitForFunction(() => V.tour.stop === 'Living', null, { timeout: 15000 });
 check(true, 'carries on after the question');
 // 5. walking holds the countdown
 await page.waitForFunction(() => V.tour.phase === 'wait', null, { timeout: 15000 });
+const held = await page.evaluate(() => V.tour.stop);
 const walk = setInterval(() => page.evaluate(() => { V.nav.px += .05; }).catch(() => {}), 150);
 await page.waitForTimeout(3500); clearInterval(walk);
-check(await page.evaluate(() => V.tour.stop === 'Living'), 'walking holds the tour', await page.evaluate(() => V.tour.stop));
+check(await page.evaluate((h) => V.tour.stop === h, held), 'walking holds the tour', await page.evaluate(() => V.tour.stop));
 // 6. N skips ahead: the tour follows
 const jumped = await page.evaluate(() => { V.nav.step(1); return V.layout.spots[(V.nav.spotIdx + 1) % V.layout.spots.length].name; });
 await page.waitForFunction((n) => V.tour.stop === n, jumped, { timeout: 10000 });
