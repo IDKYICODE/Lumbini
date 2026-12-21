@@ -10,11 +10,11 @@
   if (!role) return;
   const T = AFRAME.THREE, V = (window.V = window.V || {});
   const local = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
-  const RELAY = qs.get('relay') || (local ? (location.protocol === 'https:' ? `wss://${location.host}/relay` : `ws://${location.hostname}:8091`) : 'wss://vana-villa-relay.onrender.com');
+  const RELAY = qs.get('relay') || (local ? (location.protocol === 'https:' ? `wss://${location.host}/relay` : `ws://${location.hostname}:8091`) : location.hostname.endsWith('.onrender.com') ? 'wss://vana-villa-relay.onrender.com' : `wss://${location.host}/relay`);
   fetch(RELAY.replace(/^ws/, 'http')).catch(() => {});   // wake the relay early (Render free sleeps, ~50 s to start)
   let code = (qs.get(role) || '').replace(/\D/g, '').slice(0, 6);
   if (role === 'client' && !code) code = String(1000 + Math.floor(Math.random() * 9000));
-  let ws = null, peer = false, theirEyes = true, headQ = null, lastSend = 0, lastJump = null;
+  let ws = null, tries = 0, downT = 0, peer = false, theirEyes = true, headQ = null, lastSend = 0, lastJump = null;
   V.guided = role;
   document.body.classList.add('guided-' + role);       // (deferred script: the body exists)
 
@@ -42,19 +42,27 @@
   function connect() {
     if (!code) return;
     try { ws = new WebSocket(RELAY); } catch (e) { return setTimeout(connect, 3000); }
-    ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', role, code }));
+    ws.onopen = () => { tries = 0; ws.send(JSON.stringify({ t: 'hello', role, code })); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } on(m); };
-    ws.onclose = () => { peer = false; render(); setTimeout(connect, 3000); };
+    ws.onclose = (e) => {
+      if (e.code === 4000) return lost();                      // this code was opened again in another window: that one has it now
+      clearTimeout(downT); if (peer) downT = setTimeout(lost, 5000);
+      setTimeout(connect, tries++ ? 3000 : 300);
+    };
     ws.onerror = () => {};
   }
   const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
 
+  function lost() { clearTimeout(downT); peer = false; render(); if (role === 'client' && V.voice) V.voice.say('Guide disconnected'); }
+
   function on(m) {
     const n = V.nav;
     if (m.t === 'status') {
-      peer = m.peer; render();
-      if (peer && role === 'guide' && n && n.ready) { sendJump(); send({ t: 'mood', mood: V.mood }); if (V.style) { if (V.style.code) send({ t: 'design', code: V.style.code }); send({ t: 'styleAll', state: V.style.state }); } }
-      if (role === 'client' && V.voice) V.voice.say(peer ? 'Guide connected' : 'Guide disconnected');
+      clearTimeout(downT);
+      if (!m.peer && peer && !m.replaced) { downT = setTimeout(lost, 5000); return; }      // hosts cut a connection every few minutes and it is back in a second: say nothing unless it stays away
+      const again = peer && m.peer; peer = m.peer; render();
+      if (peer && role === 'guide' && n && n.ready) { if (!again) sendJump(); send({ t: 'mood', mood: V.mood }); if (V.style) { if (V.style.code) send({ t: 'design', code: V.style.code }); send({ t: 'styleAll', state: V.style.state }); } }
+      if (role === 'client' && V.voice && !again) V.voice.say(peer ? 'Guide connected' : 'Guide disconnected');
       return;
     }
     if (!n || !n.ready) return;

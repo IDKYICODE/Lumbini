@@ -140,7 +140,7 @@
 <script>
 (() => {
   const LOCAL = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
-  const RELAY = new URLSearchParams(location.search).get('relay') || (LOCAL ? (location.protocol === 'https:' ? `https://${location.host}/relay` : `http://${location.hostname}:8091`) : 'https://vana-villa-relay.onrender.com');
+  const RELAY = new URLSearchParams(location.search).get('relay') || (LOCAL ? (location.protocol === 'https:' ? `https://${location.host}/relay` : `http://${location.hostname}:8091`) : location.hostname.endsWith('.onrender.com') ? 'https://vana-villa-relay.onrender.com' : `https://${location.host}/relay`);
   const KEY = (() => { try { return sessionStorage.getItem('adminKey') || ''; } catch (_) { return ''; } })();
   const $ = (id) => document.getElementById(id);
   const api = async (path, opts = {}) => {

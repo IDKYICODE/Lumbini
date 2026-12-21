@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm install --prefix relay --omit=dev",
+  "buildCommand": "",
+  "outputDirectory": "web",
+  "regions": ["bom1"],
+  "functions": { "api/relay.js": { "maxDuration": 300, "includeFiles": "relay/catalog.seed.json" } },
+  "rewrites": [{ "source": "/relay", "destination": "/api/relay" }, { "source": "/relay/:path*", "destination": "/api/relay" }],
+  "headers": [{ "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }]
+}

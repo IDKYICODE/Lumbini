@@ -80,6 +80,8 @@ to Lumbini Constructions.
 - Laptop: open `…/?guide` → type the code → you drive with WASD / arrows / a controller, rooms, lift, seats, `L` evening.
   The laptop shows exactly what the client sees (their head direction); `C` toggles your own free look.
 - The client's head is never turned, only their position moves; teleports use the fade.
+- On Vercel everything is one project (root directory = the repo): `vercel.json` serves `web/` and sends `/relay` to `api/relay.js`, the same
+  server. It needs `GEMINI_API_KEY`, `ADMIN_PASSWORD` and a Redis store (`REDIS_URL`: client designs, and pairing laptop with headset).
 - Messages go through `relay/server.js` (Render service `vana-villa-relay`, free plan sleeps after 15 min idle, so the
   first connect can take ~1 min). Local: `cd relay && npm install && node server.js` (port 8091; pages on localhost use it).
   Other relay: `?relay=wss://…`. Test: `node tools/guidetest.mjs` (two pages through the local relay, 7 checks).

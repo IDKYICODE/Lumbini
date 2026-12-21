@@ -24,7 +24,7 @@
   SURFACES.forEach((x) => (x.options = [{ id: 'original', name: 'As designed', original: true }]));
   const qs = new URLSearchParams(location.search);
   const localHost = /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
-  const RELAY = (qs.get('relay') || (localHost ? (location.protocol === 'https:' ? `https://${location.host}/relay` : `http://${location.hostname}:8091`) : 'https://vana-villa-relay.onrender.com')).replace(/^ws/, 'http');
+  const RELAY = (qs.get('relay') || (localHost ? (location.protocol === 'https:' ? `https://${location.host}/relay` : `http://${location.hostname}:8091`) : location.hostname.endsWith('.onrender.com') ? 'https://vana-villa-relay.onrender.com' : `https://${location.host}/relay`)).replace(/^ws/, 'http');
   let design = null;                                        // the loaded presentation { code, client, surfaces }
   const toOption = (it) => ({ id: it.id, name: it.name, color: it.kind === 'color' ? it.color : (it.color || null),
     tex: it.kind === 'texture' ? it.tex : null, tile: (it.tileCm || [100, 100]).map((c) => c / 100), gloss: it.gloss });

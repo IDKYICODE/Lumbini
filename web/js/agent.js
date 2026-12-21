@@ -8,7 +8,7 @@
   const V = (window.V = window.V || {});
   const qs = new URLSearchParams(location.search);
   const local = /^(localhost|127\.0\.0\.1|192\.168\.|10\.)/.test(location.hostname);
-  const RELAY = (qs.get('relay') || (local ? (location.protocol === 'https:' ? `https://${location.host}/relay` : `ws://${location.hostname}:8091`) : 'wss://vana-villa-relay.onrender.com')).replace(/^ws/, 'http');
+  const RELAY = (qs.get('relay') || (local ? (location.protocol === 'https:' ? `https://${location.host}/relay` : `ws://${location.hostname}:8091`) : location.hostname.endsWith('.onrender.com') ? 'wss://vana-villa-relay.onrender.com' : `wss://${location.host}/relay`)).replace(/^ws/, 'http');
   const WS = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=';
   const IDLE_END = 120e3;                    // end the conversation after two quiet minutes
 

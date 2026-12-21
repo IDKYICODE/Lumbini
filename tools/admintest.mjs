@@ -79,6 +79,7 @@ await pop.waitForFunction(() => document.body && document.body.classList.contain
 check(await pop.evaluate(() => getComputedStyle(document.getElementById('styleBtn')).display !== 'none'), 'Open tour: the Style button is there');
 check(await pop.evaluate((id) => !V.style.surfaces.walls.options.some((o) => o.id === id), firstId), 'Open tour: the unticked option was saved before opening (not offered)', firstId);
 // nothing ticked: Open tour refuses and says why
+await admin.bringToFront();                                    // a page behind the 3D tour is throttled and its clicks time out
 for (let i = 0; i < 400 && (await admin.$$('.opt:not([data-furn])[aria-pressed="true"]')).length; i++) { await (await admin.$('.opt:not([data-furn])[aria-pressed="true"]')).click(); }
 await admin.click('#open'); await admin.waitForTimeout(400);
 check(/Tick at least one/.test(await admin.textContent('#toast')), 'Open tour with nothing ticked says so', (await admin.textContent('#toast')).trim());

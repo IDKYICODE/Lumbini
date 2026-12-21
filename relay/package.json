@@ -3,7 +3,14 @@
   "private": true,
   "description": "Pairs a guide laptop with a client headset for the Vana villa guided tour",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "engines": { "node": ">=18" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@redis/client": "^6.4.0",
+    "ws": "^8.18.0"
+  }
 }
