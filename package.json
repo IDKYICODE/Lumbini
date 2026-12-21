@@ -1,0 +1,9 @@
+{
+  "name": "vana-villa",
+  "private": true,
+  "description": "Only for Vercel, which installs a function's packages from here: keep in step with relay/package.json",
+  "dependencies": {
+    "@redis/client": "^6.4.0",
+    "ws": "^8.18.0"
+  }
+}
